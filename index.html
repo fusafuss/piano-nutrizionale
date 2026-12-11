@@ -264,7 +264,7 @@ details[open] summary { margin-bottom: 8px; }
   var today = iso(new Date());
   var sel = today, tab = "oggi", sub = "obiettivi";
   var qSeq = 0, qTimer = null;
-  var S = { q: "", local: [], online: [], ai: [], msg: "", busy: "", pick: null, hasAI: false, open: null, meal: null, fx: { start2: "", ms: "", me: "", msg: "" } };
+  var S = { q: "", local: [], online: [], ai: [], msg: "", busy: "", pick: null, hasAI: false, open: null, meal: null, cdel: null, fx: { start2: "", ms: "", me: "", msg: "" } };
 
   function norm(r) {
     r = r || {};
@@ -409,6 +409,10 @@ details[open] summary { margin-bottom: 8px; }
     h += '<section class="card dent"><h2>Alimenti</h2>';
     if (!es.length) h += '<p class="muted">Nessun alimento in questo pasto. Aggiungi il primo.</p>';
     es.forEach(function (x) {
+      if (S.cdel === x[1]) {
+        h += '<div class="ent"><span class="nm">Eliminare ' + esc(x[0].n) + '?</span><span class="btns"><button class="pill" data-k="delno">No</button><button class="pill" aria-pressed="true" data-k="delyes-' + x[1] + '">Sì, elimina</button></span></div>';
+        return;
+      }
       h += '<div class="ent"><span class="nm">' + esc(x[0].n) + '</span><span class="kc">' + fmt(x[0].g) + " g · " + fmt(x[0].k) + ' kcal</span><button class="x" data-k="del-' + x[1] + '" aria-label="Elimina ' + esc(x[0].n) + '">✕</button></div>';
     });
     return h + "</section>";
@@ -627,10 +631,10 @@ details[open] summary { margin-bottom: 8px; }
     var k = b.dataset.k;
     if (k.indexOf("tab-") === 0) { tab = k.slice(4); return render(); }
     if (k.indexOf("sub-") === 0) { sub = k.slice(4); return render(); }
-    if (k === "prev") { sel = addDays(sel, -1); S.open = null; S.pick = null; S.meal = null; return render(); }
-    if (k === "next") { sel = addDays(sel, 1); S.open = null; S.pick = null; S.meal = null; return render(); }
-    if (k === "today") { sel = today; S.open = null; S.pick = null; S.meal = null; return render(); }
-    if (k.indexOf("day-") === 0) { sel = k.slice(4); S.open = null; S.pick = null; S.meal = null; return render(); }
+    if (k === "prev") { sel = addDays(sel, -1); S.open = null; S.pick = null; S.meal = null; S.cdel = null; return render(); }
+    if (k === "next") { sel = addDays(sel, 1); S.open = null; S.pick = null; S.meal = null; S.cdel = null; return render(); }
+    if (k === "today") { sel = today; S.open = null; S.pick = null; S.meal = null; S.cdel = null; return render(); }
+    if (k.indexOf("day-") === 0) { sel = k.slice(4); S.open = null; S.pick = null; S.meal = null; S.cdel = null; return render(); }
     if (k === "fstart") {
       var nw = Date.now(), ms0 = S.fx.start2 ? new Date(S.fx.start2).getTime() : nw;
       if (!isFinite(ms0) || ms0 > nw) ms0 = nw;
@@ -658,14 +662,14 @@ details[open] summary { margin-bottom: 8px; }
     }
     if (k.indexOf("go-") === 0 || k.indexOf("plus-") === 0) {
       var plus = k.charAt(0) === "p", mi = Number(k.slice(plus ? 5 : 3));
-      S.meal = mi; S.open = plus ? mi : null; S.pick = null; S.q = ""; S.local = []; S.online = []; S.ai = []; S.msg = "";
+      S.cdel = null; S.meal = mi; S.open = plus ? mi : null; S.pick = null; S.q = ""; S.local = []; S.online = []; S.ai = []; S.msg = "";
       render();
       document.getElementById("view").scrollIntoView({ block: "start" });
       if (plus) { var q1 = document.getElementById("q"); if (q1) q1.focus(); }
       return;
     }
     if (k === "back") {
-      S.meal = null; S.open = null; S.pick = null; S.q = ""; S.local = []; S.online = []; S.ai = []; S.msg = "";
+      S.cdel = null; S.meal = null; S.open = null; S.pick = null; S.q = ""; S.local = []; S.online = []; S.ai = []; S.msg = "";
       render();
       document.getElementById("view").scrollIntoView({ block: "start" });
       return;
@@ -687,7 +691,9 @@ details[open] summary { margin-bottom: 8px; }
     }
     if (k === "online") return searchOnline();
     if (k === "ai") return estimateAI();
-    if (k.indexOf("del-") === 0) { var ix = Number(k.slice(4)); return mutate(sel, function (r) { r.entries.splice(ix, 1); }); }
+    if (k.indexOf("del-") === 0) { S.cdel = Number(k.slice(4)); return render(); }
+    if (k === "delno") { S.cdel = null; return render(); }
+    if (k.indexOf("delyes-") === 0) { var ix = Number(k.slice(7)); S.cdel = null; return mutate(sel, function (r) { r.entries.splice(ix, 1); }); }
     var d = sel;
     if (k === "water") return mutate(d, function (r) { r.water = r.water >= GOAL ? 0 : GOAL; });
     if (k === "w-250") return mutate(d, function (r) { r.water = Math.min(6000, r.water + 250); });
