@@ -68,7 +68,8 @@ module.exports = async function (req, res) {
       var key2 = [v.k, v.p, v.c, v.f].join("|");
       if (seen[key2]) return;
       seen[key2] = 1;
-      items.push({ n: (q + (row.host ? " (" + row.host + ")" : "")).slice(0, 80), k: v.k, p: v.p, c: v.c, f: v.f, tag: "Web" });
+      var st = /\bcrud[oa]\b/i.test(row.text) ? " crudo" : /\b(?:cott[oa]|bollit[oa]|lessat[oa])\b/i.test(row.text) ? " cotto" : "";
+      items.push({ n: (q + st + (row.host ? " (" + row.host + ")" : "")).slice(0, 80), k: v.k, p: v.p, c: v.c, f: v.f, tag: "Web" });
     });
     if (items.length) res.setHeader("Cache-Control", "public, s-maxage=86400, stale-while-revalidate=604800");
     return res.status(200).json({ items: items.slice(0, 6) });
