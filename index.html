@@ -12,7 +12,7 @@
 <meta name="apple-mobile-web-app-title" content="Piano">
 <title>Piano nutrizionale</title>
 <meta name="claude:viewport-fit-sides" content="cover">
-<meta name="claude:search" content="Tracker giornaliero in italiano per seguire un piano nutrizionale: spunta i 3 litri d'acqua, i 5 pasti, la frutta e i passi, con vista settimanale e pasto libero. Calcola calorie e macro giornalieri (1450 kcal) e permette di cercare gli alimenti per trovare valori nutrizionali, online (Open Food Facts) o con stima AI. Include schede di consultazione dei consigli del piano divise in note di inizio percorso, proteici, grassi e carboidrati. Simile a un habit tracker o a un diario alimentare.">
+<meta name="claude:search" content="Tracker giornaliero in italiano per seguire un piano nutrizionale: spunta i 3 litri d'acqua, i 5 pasti, la frutta e i passi, con vista settimanale. Calcola calorie e macro giornalieri (1450 kcal) e permette di cercare gli alimenti per trovare valori nutrizionali, online (Open Food Facts) o con stima AI. Include schede di consultazione dei consigli del piano divise in note di inizio percorso, proteici, grassi e carboidrati. Simile a un habit tracker o a un diario alimentare.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&display=swap">
 <style>
@@ -451,18 +451,16 @@ details[open] summary { margin-bottom: 8px; }
     h += '<section class="card"><h2>Altro</h2><div class="list">' +
       '<button class="check" data-k="fruit" aria-pressed="' + !!r.fruit + '"><span class="box">✓</span><span class="t">Almeno un frutto<span class="s">Lontano dai pasti per evitare gonfiore addominale</span></span></button>' +
       '<button class="check" data-k="steps" aria-pressed="' + !!r.steps + '"><span class="box">✓</span><span class="t">8000-10000 passi<span class="s">Almeno 8000 al giorno</span></span></button>' +
-      '<button class="check" data-k="free" aria-pressed="' + !!r.free + '"><span class="box">✓</span><span class="t">Pasto libero<span class="s">Uno a settimana, anche la pizza</span></span></button>' +
       '</div></section>';
 
-    var mon = mondayOf(sel), freeCount = 0, wk = "";
+    var mon = mondayOf(sel), wk = "";
     for (var i = 0; i < 7; i++) {
       var k = addDays(mon, i), wr = norm(days[k]), gd = goalsDone(wr);
-      if (wr.free) freeCount++;
       wk += '<button class="wd" data-k="day-' + k + '"' + (k === sel ? ' aria-current="true"' : "") + ' aria-label="' + longDate(k) + ', ' + gd.filter(Boolean).length + ' obiettivi su 4">' +
         '<span class="l">' + DOW[i] + '</span><span class="n">' + parse(k).getDate() + '</span><span class="segs">' +
-        gd.map(function (x) { return '<i class="' + (x ? "on" : "") + '"></i>'; }).join("") + '</span><span class="f">' + (wr.free ? "libero" : "") + '</span></button>';
+        gd.map(function (x) { return '<i class="' + (x ? "on" : "") + '"></i>'; }).join("") + '</span></button>';
     }
-    h += '<section class="card"><div class="row"><h2>Settimana</h2><span class="muted">Pasto libero ' + freeCount + '/1</span></div><div class="week">' + wk + '</div>' +
+    h += '<section class="card"><div class="row"><h2>Settimana</h2><span class="muted"></span></div><div class="week">' + wk + '</div>' +
       '<div class="muted">I quattro punti: acqua, 5 pasti, frutta, passi.</div></section>';
     return h;
   }
