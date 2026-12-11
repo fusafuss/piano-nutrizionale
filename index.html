@@ -392,11 +392,7 @@ label.lb { font-size: 0.8rem; color: var(--muted); display: block; margin-bottom
       '<div class="big">' + fmtL(r.water) + ' <small>/ ' + fmtL(GOAL) + ' L</small></div>' +
       '<div class="bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="' + pct + '"><i style="width:' + pct + '%"></i></div><div class="glasses">';
     for (var g = 1; g <= 12; g++) h += '<button class="glass" data-k="glass-' + g + '" aria-pressed="' + (r.water >= g * STEP) + '" aria-label="Bicchiere ' + g + '"></button>';
-    h += '</div><div class="btns">' +
-      '<button class="btn" data-k="w-250m">− Bicchiere</button>' +
-      '<button class="btn primary" data-k="w-250">+ Bicchiere</button>' +
-      '<button class="btn primary" data-k="w-500">+ Mezzo litro</button>' +
-      '<button class="btn" data-k="w-full">Tutti i 3 litri</button></div></section>';
+    h += '</div></section>';
 
     h += '<div class="row"><h2>I 5 pasti</h2><span class="muted">' + r.meals.filter(Boolean).length + ' su 5 fatti</span></div>';
     MEALS.forEach(function (m, i) {
