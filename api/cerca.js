@@ -3,14 +3,33 @@
 function num(s) { return Number(String(s).replace(",", ".")); }
 function grab(text, re) { var m = text.match(re); return m ? num(m[1]) : NaN; }
 
+function first(t, list) {
+  for (var i = 0; i < list.length; i++) {
+    var m = t.match(list[i]);
+    if (m) { var v = num(m[1]); if (!isNaN(v)) return v; }
+  }
+  return NaN;
+}
+var N = "(\\d{1,3}(?:[.,]\\d+)?)";
+function macro(t, word) {
+  return first(t, [
+    new RegExp(N + "\\s*g\\s+di\\s+" + word, "i"),
+    new RegExp(word + "\\w*\\s*\\(g\\)[,:\\s]*" + N, "i"),
+    new RegExp(word + "\\w*[^\\d%]{0,14}" + N + "\\s*g\\b", "i")
+  ]);
+}
 function parseText(text) {
   var t = text.replace(/\s+/g, " ");
-  var k = grab(t, /(\d{1,4}(?:[.,]\d+)?)\s*(?:kcal|calorie|cal)\b/i);
-  if (isNaN(k)) k = grab(t, /calorie[^\d]{0,12}(\d{1,4}(?:[.,]\d+)?)/i);
-  var p = grab(t, /prote\w*[^\d]{0,14}(\d{1,3}(?:[.,]\d+)?)\s*g/i);
-  var c = grab(t, /carboidrat\w*[^\d]{0,14}(\d{1,3}(?:[.,]\d+)?)\s*g/i);
-  var f = grab(t, /(?:grassi|lipidi)[^\d]{0,14}(\d{1,3}(?:[.,]\d+)?)\s*g/i);
-  return { k: k, p: p, c: c, f: f, per100: /100\s?(?:g|gr|grammi)\b/i.test(t) };
+  var k = NaN, m, re = /(\d{1,4}(?:[.,]\d+)?)\s*(?:kcal|calorie)\b/gi;
+  while ((m = re.exec(t))) { var v = num(m[1]); if (v >= 5) { k = v; break; } }
+  if (isNaN(k)) k = first(t, [/calorie[^\d]{0,14}(\d{1,4}(?:[.,]\d+)?)/i]);
+  var p = macro(t, "prote"), c = macro(t, "carboidrat"), f = macro(t, "(?:grassi|lipidi)");
+  var pc = t.match(/(\d+(?:[.,]\d+)?)\s*%\s*carboidrati,\s*(\d+(?:[.,]\d+)?)\s*%\s*proteine,\s*(\d+(?:[.,]\d+)?)\s*%\s*grassi/i);
+  if (pc && !isNaN(k) && (isNaN(p) || isNaN(c) || isNaN(f))) {
+    c = Math.round(k * num(pc[1]) / 4) / 100; p = Math.round(k * num(pc[2]) / 4) / 100; f = Math.round(k * num(pc[3]) / 9) / 100;
+  }
+  var per = /100\s?(?:g|gr|grammi)\b/i.test(t), porz = /porzion|fetta|cucchiai|bicchier|\bpezzo|\bscatol|\btazza|serving/i.test(t);
+  return { k: k, p: p, c: c, f: f, per100: per || !porz };
 }
 
 function plausible(v) {
@@ -42,17 +61,15 @@ module.exports = async function (req, res) {
       try { host = new URL(o.link).hostname.replace(/^www\./, ""); } catch (e) {}
       rows.push({ text: [o.title, o.snippet].join(" "), host: host });
     });
-    var items = [], seen = {}, dbg = [];
+    var items = [], seen = {};
     rows.forEach(function (row) {
       var v = parseText(row.text);
-      if (req.query && req.query.debug) dbg.push({ host: row.host, text: row.text.slice(0, 220), v: v, ok: v.per100 && plausible(v) });
       if (!v.per100 || !plausible(v)) return;
       var key2 = [v.k, v.p, v.c, v.f].join("|");
       if (seen[key2]) return;
       seen[key2] = 1;
       items.push({ n: (q + (row.host ? " (" + row.host + ")" : "")).slice(0, 80), k: v.k, p: v.p, c: v.c, f: v.f, tag: "Web" });
     });
-    if (req.query && req.query.debug) return res.status(200).json({ debug: dbg, keys: Object.keys(js) });
     if (items.length) res.setHeader("Cache-Control", "public, s-maxage=86400, stale-while-revalidate=604800");
     return res.status(200).json({ items: items.slice(0, 6) });
   } catch (e) {
