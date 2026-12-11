@@ -318,7 +318,7 @@ label.lb { font-size: 0.8rem; color: var(--muted); display: block; margin-bottom
     return '<div class="macro"><div class="row"><span>' + label + '</span><span class="muted">' + fmt(v) + " / " + t + ' g</span></div><div class="mbar' + (v > t ? " over" : "") + '"><i style="width:' + w + '%"></i></div></div>';
   }
   function itemHtml(it, src, i, tag) {
-    return '<button class="item" data-k="pick-' + src + "-" + i + '"><span class="t">' + esc(it.n) + '<span class="s">' + fmt(it.k) + " kcal · P " + r1(it.p) + " · C " + r1(it.c) + " · G " + r1(it.f) + ' per 100 g</span></span><span class="tag">' + tag + "</span></button>";
+    return '<button class="item" data-k="pick-' + src + "-" + i + '"><span class="t">' + esc(it.n) + '<span class="s">' + fmt(it.k) + " kcal · P " + r1(it.p) + " · C " + r1(it.c) + " · G " + r1(it.f) + ' per 100 g</span></span><span class="tag">' + (it.tag || tag) + "</span></button>";
   }
   function updateRes() { var el = document.getElementById("res"); if (el) el.innerHTML = resultsHtml(); }
   function resultsHtml() {
@@ -485,6 +485,11 @@ label.lb { font-size: 0.8rem; color: var(--muted); display: block; margin-bottom
       "https://world.openfoodfacts.org/cgi/search.pl?search_simple=1&action=process&json=1" + tail + "&search_terms=" + enc
     ];
     var found = [], failed = 0, last = "";
+    try {
+      var wj = await getJson("/api/cerca?q=" + enc, 12000);
+      if (my !== qSeq) return;
+      found = (wj && wj.items || []).filter(function (it) { return it && [it.k, it.p, it.c, it.f].every(isFinite); }).slice(0, 6);
+    } catch (e) { if (my !== qSeq) return; }
     for (var i = 0; i < urls.length && !found.length; i++) {
       try {
         var js = await getJson(urls[i], i === 0 ? 8000 : 12000);
