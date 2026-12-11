@@ -117,7 +117,7 @@ label.lb { font-size: 0.8rem; color: var(--muted); display: block; margin-bottom
 .picker { border: 2px solid var(--accent); border-radius: 12px; padding: 12px; display: flex; flex-direction: column; gap: 10px; }
 .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .btn.acc { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
-.mealblock { display: flex; flex-direction: column; gap: 2px; }
+.mealcard { gap: 10px; }
 .ent { display: flex; align-items: center; gap: 8px; padding: 4px 2px 4px 38px; font-size: 0.9rem; }
 .ent .nm { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .ent .kc { color: var(--muted); white-space: nowrap; font-variant-numeric: tabular-nums; }
@@ -221,7 +221,7 @@ label.lb { font-size: 0.8rem; color: var(--muted); display: block; margin-bottom
   try { days = JSON.parse(localStorage.getItem(KEY) || "{}") || {}; } catch (e) { days = {}; }
   var today = iso(new Date());
   var sel = today, tab = "oggi", sub = "obiettivi";
-  var S = { q: "", local: [], online: [], ai: [], msg: "", busy: "", pick: null, hasAI: false };
+  var S = { q: "", local: [], online: [], ai: [], msg: "", busy: "", pick: null, hasAI: false, open: null };
 
   function norm(r) {
     r = r || {};
@@ -328,10 +328,14 @@ label.lb { font-size: 0.8rem; color: var(--muted); display: block; margin-bottom
   }
   function pickerHtml() {
     if (!S.pick) return "";
-    var opts = MEALS.map(function (m, i) { return '<option value="' + i + '"' + (S.pick.meal === i ? " selected" : "") + ">" + m + "</option>"; }).join("");
-    return '<div class="picker"><strong>' + esc(S.pick.it.n) + '</strong><div class="grid2"><div><label class="lb" for="gram">Quantità (g)</label><input class="field" id="gram" data-k="gram" type="number" inputmode="decimal" min="1" step="1" value="' + esc(S.pick.g) + '"></div>' +
-      '<div><label class="lb" for="mealsel">Pasto</label><select class="field" id="mealsel" data-k="mealsel">' + opts + '</select></div></div><div class="muted" id="prev">' + prevText() + '</div>' +
-      '<div class="btns"><button class="btn acc" data-k="add">Aggiungi</button><button class="btn" data-k="cancel">Annulla</button></div></div>';
+    return '<div class="picker"><strong>' + esc(S.pick.it.n) + '</strong><div><label class="lb" for="gram">Quantità (g)</label><input class="field" id="gram" data-k="gram" type="number" inputmode="decimal" min="1" step="1" value="' + esc(S.pick.g) + '"></div>' +
+      '<div class="muted" id="prev">' + prevText() + '</div>' +
+      '<div class="btns"><button class="btn acc" data-k="add">Aggiungi a ' + MEALS[S.pick.meal].toLowerCase() + '</button><button class="btn" data-k="cancel">Annulla</button></div></div>';
+  }
+  function searchHtml() {
+    return '<div><label class="lb" for="q">Cerca alimento</label>' +
+      '<input class="field" id="q" data-k="q" type="search" autocomplete="off" placeholder="Es. petto di pollo, riso basmati" value="' + esc(S.q) + '"></div>' +
+      pickerHtml() + '<div class="res" id="res">' + resultsHtml() + "</div>";
   }
 
   function viewOggi() {
@@ -356,10 +360,6 @@ label.lb { font-size: 0.8rem; color: var(--muted); display: block; margin-bottom
       '<div class="muted">' + (left >= 0 ? "Restano " + fmt(left) + " kcal" : "Oltre di " + fmt(-left) + " kcal") + "</div>" +
       macroRow("Carboidrati", t.c, TARGET.c) + macroRow("Proteine", t.p, TARGET.p) + macroRow("Grassi", t.f, TARGET.f) + "</section>";
 
-    h += '<section class="card"><h2>Aggiungi un alimento</h2><div><label class="lb" for="q">Cerca alimento</label>' +
-      '<input class="field" id="q" data-k="q" type="search" autocomplete="off" placeholder="Es. petto di pollo, riso basmati" value="' + esc(S.q) + '"></div>' +
-      pickerHtml() + '<div class="res" id="res">' + resultsHtml() + "</div></section>";
-
     h += '<section class="card"><div class="row"><h2>Acqua</h2><span class="muted">obiettivo ' + fmtL(GOAL) + ' L</span></div>' +
       '<div class="big">' + fmtL(r.water) + ' <small>/ ' + fmtL(GOAL) + ' L</small></div>' +
       '<div class="bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="' + pct + '"><i style="width:' + pct + '%"></i></div>';
@@ -371,21 +371,26 @@ label.lb { font-size: 0.8rem; color: var(--muted); display: block; margin-bottom
       '<button class="btn primary" data-k="w-500">+500 ml</button>' +
       '<button class="btn" data-k="w-full">3 litri fatti</button></div></section>';
 
-    h += '<section class="card"><div class="row"><h2>Pasti</h2><span class="muted">' + r.meals.filter(Boolean).length + ' su 5</span></div><div class="list">';
+    h += '<div class="row"><h2>I 5 pasti</h2><span class="muted">' + r.meals.filter(Boolean).length + ' su 5 fatti</span></div>';
     MEALS.forEach(function (m, i) {
-      var es = [], mk = 0;
-      r.entries.forEach(function (e, ix) { if (e.m === i) { es.push([e, ix]); mk += e.k; } });
+      var es = [], mt = { k: 0, p: 0, c: 0, f: 0 };
+      r.entries.forEach(function (e, ix) { if (e.m === i) { es.push([e, ix]); mt.k += e.k; mt.p += e.p; mt.c += e.c; mt.f += e.f; } });
       var bits = [];
-      if (mk) bits.push(fmt(mk) + " kcal");
+      if (es.length) bits.push(fmt(mt.k) + " kcal · P " + r1(mt.p) + " · C " + r1(mt.c) + " · G " + r1(mt.f));
       if (i === 4) bits.push("ultimo pasto: usalo per far quadrare i nutrienti");
-      h += '<div class="mealblock"><button class="check" data-k="meal-' + i + '" aria-pressed="' + !!r.meals[i] + '"><span class="box">✓</span><span class="t">' + m +
+      h += '<section class="card mealcard"><button class="check" data-k="meal-' + i + '" aria-pressed="' + !!r.meals[i] + '"><span class="box">✓</span><span class="t">' + (i + 1) + ". " + m +
         (bits.length ? '<span class="s">' + bits.join(" · ") + "</span>" : "") + "</span></button>";
-      es.forEach(function (x) {
-        h += '<div class="ent"><span class="nm">' + esc(x[0].n) + '</span><span class="kc">' + fmt(x[0].g) + " g · " + fmt(x[0].k) + ' kcal</span><button class="x" data-k="del-' + x[1] + '" aria-label="Elimina ' + esc(x[0].n) + '">✕</button></div>';
-      });
-      h += "</div>";
+      if (es.length) {
+        h += '<div>';
+        es.forEach(function (x) {
+          h += '<div class="ent"><span class="nm">' + esc(x[0].n) + '</span><span class="kc">' + fmt(x[0].g) + " g · " + fmt(x[0].k) + ' kcal</span><button class="x" data-k="del-' + x[1] + '" aria-label="Elimina ' + esc(x[0].n) + '">✕</button></div>';
+        });
+        h += "</div>";
+      }
+      if (S.open === i) h += searchHtml() + '<div class="btns"><button class="btn" data-k="close">Chiudi ricerca</button></div>';
+      else h += '<div class="btns"><button class="btn acc" data-k="open-' + i + '">+ Aggiungi alimento</button></div>';
+      h += "</section>";
     });
-    h += '</div></section>';
 
     h += '<section class="card"><h2>Altro</h2><div class="list">' +
       '<button class="check" data-k="fruit" aria-pressed="' + !!r.fruit + '"><span class="box">✓</span><span class="t">Almeno un frutto<span class="s">Lontano dai pasti per evitare gonfiore addominale</span></span></button>' +
@@ -486,15 +491,22 @@ label.lb { font-size: 0.8rem; color: var(--muted); display: block; margin-bottom
     var k = b.dataset.k;
     if (k.indexOf("tab-") === 0) { tab = k.slice(4); return render(); }
     if (k.indexOf("sub-") === 0) { sub = k.slice(4); return render(); }
-    if (k === "prev") { sel = addDays(sel, -1); return render(); }
-    if (k === "next") { sel = addDays(sel, 1); return render(); }
-    if (k === "today") { sel = today; return render(); }
-    if (k.indexOf("day-") === 0) { sel = k.slice(4); return render(); }
+    if (k === "prev") { sel = addDays(sel, -1); S.open = null; S.pick = null; return render(); }
+    if (k === "next") { sel = addDays(sel, 1); S.open = null; S.pick = null; return render(); }
+    if (k === "today") { sel = today; S.open = null; S.pick = null; return render(); }
+    if (k.indexOf("day-") === 0) { sel = k.slice(4); S.open = null; S.pick = null; return render(); }
     if (k.indexOf("pick-") === 0) {
       var pp = k.split("-"), it = (S[pp[1]] || [])[Number(pp[2])];
-      if (it) { var mi = norm(days[sel]).meals.indexOf(0); S.pick = { it: it, g: 100, meal: mi < 0 ? 4 : mi }; }
+      if (it && S.open !== null) S.pick = { it: it, g: 100, meal: S.open };
       return render();
     }
+    if (k.indexOf("open-") === 0) {
+      S.open = Number(k.slice(5)); S.pick = null; S.q = ""; S.local = []; S.online = []; S.ai = []; S.msg = "";
+      render();
+      var qi = document.getElementById("q"); if (qi) qi.focus();
+      return;
+    }
+    if (k === "close") { S.open = null; S.pick = null; S.q = ""; S.local = []; S.online = []; S.ai = []; S.msg = ""; return render(); }
     if (k === "cancel") { S.pick = null; return render(); }
     if (k === "add") {
       var g0 = Number(S.pick && S.pick.g);
