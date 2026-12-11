@@ -23,3 +23,14 @@
     box.innerHTML = '<span style="font-size:.85rem;opacity:.95">Per installarla: Condividi, poi Aggiungi alla schermata Home</span>';
   }
 })();
+
+/* Aggiornamento automatico: al ritorno nell'app controlla se c'è una versione nuova e ricarica. */
+(function () {
+  var first = null;
+  function get() { return fetch("index.html", { cache: "no-store" }).then(function (r) { return r.text(); }); }
+  get().then(function (t) { first = t; }).catch(function () {});
+  document.addEventListener("visibilitychange", function () {
+    if (document.visibilityState !== "visible" || first === null) return;
+    get().then(function (t) { if (t !== first) location.reload(); }).catch(function () {});
+  });
+})();
