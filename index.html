@@ -365,14 +365,30 @@ details[open] summary { margin-bottom: 8px; }
     if (!S.busy) h += '<div class="btns">' + (S.hasAI ? '<button class="btn" data-k="ai">Stima di nuovo</button>' : '<button class="btn" data-k="online">Cerca di nuovo</button>') + "</div>";
     return h;
   }
+  var PIECES = [
+    [/biscott|frollin|cookie|gallett|oreo|pavesin/, 8], [/cracker|grissin|fetta biscottat/, 6], [/uovo|uova/, 60], [/banana/, 120], [/mela\b|mele\b/, 180], [/pera\b|pere\b/, 180],
+    [/arancia|arance/, 200], [/mandarin|clementin/, 70], [/kiwi/, 75], [/pesca\b|pesche/, 150], [/albicocc/, 40], [/prugn/, 50], [/fragol/, 15], [/ciliegi/, 8], [/datter/, 8], [/fico\b|fichi/, 50],
+    [/fetta di pane|pane in cassetta|pancarr|toast/, 30], [/pane\b/, 30], [/cornett|brioche/, 50], [/muffin/, 80], [/merendin|girella|plumcake|tortino/, 35], [/cioccolat.*quadrett|quadrett/, 10], [/cioccolatin|baci perugina|bonbon/, 12],
+    [/noce\b|noci\b/, 4], [/mandorl/, 1.2], [/nocciol/, 1.2], [/anacard/, 1.5], [/oliv/, 4], [/pomodorin/, 15], [/pomodor/, 120], [/carota|carote/, 80], [/zucchin/, 200], [/patata|patate/, 150],
+    [/mozzarell/, 125], [/fetta di prosciutto|prosciutto/, 20], [/fetta/, 30], [/yogurt/, 125], [/gamber/, 15], [/polpett/, 25], [/nugget/, 20], [/caramell|caramella/, 5], [/gelato/, 60]
+  ];
+  function guessPiece(n) { var t = String(n || "").toLowerCase(); for (var i = 0; i < PIECES.length; i++) if (PIECES[i][0].test(t)) return PIECES[i][1]; return ""; }
+  function pickGrams() { var P = S.pick; return P.mode === "pz" ? (Number(P.n) || 0) * (Number(P.pw) || 0) : Number(P.g) || 0; }
   function prevText() {
     if (!S.pick) return "";
-    var g = Number(S.pick.g) || 0, f = g / 100, it = S.pick.it;
+    var g = pickGrams(), f = g / 100, it = S.pick.it;
+    if (S.pick.mode === "pz" && !(g > 0)) return "Inserisci quanti pezzi e quanto pesa un pezzo.";
     return fmt(it.k * f) + " kcal · P " + r1(it.p * f) + " g · C " + r1(it.c * f) + " g · G " + r1(it.f * f) + " g";
   }
   function pickerHtml() {
     if (!S.pick) return "";
-    return '<div class="picker"><strong>' + esc(S.pick.it.n) + '</strong><div><label class="lb" for="gram">Quantità (g)</label><input class="field" id="gram" data-k="gram" type="number" inputmode="decimal" min="1" step="1" value="' + esc(S.pick.g) + '"></div>' +
+    var P = S.pick, pz = P.mode === "pz";
+    return '<div class="picker"><strong>' + esc(P.it.n) + '</strong>' +
+      '<div class="btns" role="group" aria-label="Unità"><button class="pill" data-k="mode-g" aria-pressed="' + !pz + '">Grammi</button><button class="pill" data-k="mode-pz" aria-pressed="' + pz + '">Pezzi</button></div>' +
+      (pz ? '<div><label class="lb" for="pzn">Quanti pezzi</label><input class="field" id="pzn" data-k="pzn" type="number" inputmode="decimal" min="0.5" step="0.5" value="' + esc(P.n) + '"></div>' +
+        '<div><label class="lb" for="pzw">Peso di 1 pezzo (g)</label><input class="field" id="pzw" data-k="pzw" type="number" inputmode="decimal" min="0.1" step="0.5" value="' + esc(P.pw) + '"></div>' +
+        (P.pwGuess ? '<div class="muted">Peso indicativo, correggilo se serve (guarda la confezione).</div>' : "")
+        : '<div><label class="lb" for="gram">Quantità (g)</label><input class="field" id="gram" data-k="gram" type="number" inputmode="decimal" min="1" step="1" value="' + esc(P.g) + '"></div>') +
       '<div class="muted" id="prev">' + prevText() + '</div>' +
       '<div class="btns"><button class="btn acc" data-k="add">Aggiungi a ' + MEALS[S.pick.meal].toLowerCase() + '</button><button class="btn" data-k="cancel">Annulla</button></div></div>';
   }
@@ -657,7 +673,7 @@ details[open] summary { margin-bottom: 8px; }
     }
     if (k.indexOf("pick-") === 0) {
       var pp = k.split("-"), it = (S[pp[1]] || [])[Number(pp[2])];
-      if (it && S.open !== null) S.pick = { it: it, g: 100, meal: S.open };
+      if (it && S.open !== null) { var gp = guessPiece(it.n); S.pick = { it: it, g: 100, meal: S.open, mode: "g", n: 1, pw: gp, pwGuess: !!gp }; }
       return render();
     }
     if (k.indexOf("go-") === 0 || k.indexOf("plus-") === 0) {
@@ -682,10 +698,13 @@ details[open] summary { margin-bottom: 8px; }
     }
     if (k === "close") { S.open = null; S.pick = null; S.q = ""; S.local = []; S.online = []; S.ai = []; S.msg = ""; return render(); }
     if (k === "cancel") { S.pick = null; return render(); }
+    if (k === "mode-g" || k === "mode-pz") { if (S.pick) { S.pick.mode = k === "mode-pz" ? "pz" : "g"; } return render(); }
     if (k === "add") {
-      var g0 = Number(S.pick && S.pick.g);
-      if (!S.pick || !(g0 > 0)) return;
+      if (!S.pick) return;
+      var g0 = pickGrams();
+      if (!(g0 > 0)) return;
       var it2 = S.pick.it, f0 = g0 / 100, m0 = S.pick.meal;
+      if (S.pick.mode === "pz") it2 = { n: it2.n.slice(0, 66) + " (" + r1(Number(S.pick.n)) + " pz)", k: it2.k, p: it2.p, c: it2.c, f: it2.f };
       S.pick = null; S.q = ""; S.local = []; S.online = []; S.ai = []; S.msg = "";
       return mutate(sel, function (r) { r.entries.push({ n: String(it2.n).slice(0, 80), g: g0, k: it2.k * f0, p: it2.p * f0, c: it2.c * f0, f: it2.f * f0, m: m0 }); });
     }
@@ -712,8 +731,8 @@ details[open] summary { margin-bottom: 8px; }
       S.q = t.value; S.online = []; S.ai = []; S.msg = ""; qSeq++; clearTimeout(qTimer);
       if (S.q.trim().length >= 2) { S.busy = S.hasAI ? "ai" : "online"; S.msg = S.hasAI ? "Scrivi e attendi: l'AI stima i valori…" : "Cerco online…"; qTimer = setTimeout(runSearch, S.hasAI ? 900 : 600); } else { S.busy = ""; }
       updateRes();
-    } else if (t.id === "gram" && S.pick) {
-      S.pick.g = t.value;
+    } else if ((t.id === "gram" || t.id === "pzn" || t.id === "pzw") && S.pick) {
+      if (t.id === "gram") S.pick.g = t.value; else if (t.id === "pzn") S.pick.n = t.value; else { S.pick.pw = t.value; S.pick.pwGuess = false; }
       document.getElementById("prev").textContent = prevText();
     }
   });
