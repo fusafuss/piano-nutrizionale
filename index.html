@@ -149,6 +149,18 @@ label.lb { font-size: 0.8rem; color: var(--muted); display: block; margin-bottom
 .hl { font-size: 0.85rem; font-weight: 600; }
 .num { flex: none; width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; color: #fff; font-weight: 700; font-size: 0.85rem; font-family: var(--font-display); }
 .m0 .num { background: #b45309; } .m1 .num { background: #c2410c; } .m2 .num { background: #15803d; } .m3 .num { background: #0e7490; } .m4 .num { background: #4f46e5; }
+.mlist { padding: 0; gap: 0; overflow: hidden; }
+.mrow { display: flex; align-items: center; gap: 6px; border-top: 1px solid var(--line); }
+.mrow:first-child { border-top: 0; }
+.mmain { flex: 1; min-width: 0; display: flex; align-items: center; gap: 14px; text-align: left; border: 0; background: transparent; padding: 14px 4px 14px 14px; min-height: 78px; }
+.ring2 { flex: none; width: 54px; height: 54px; border-radius: 50%; border: 5px solid var(--line); display: grid; place-items: center; }
+.ring2.done { border-color: var(--accent); }
+.mtxt { min-width: 0; flex: 1; display: flex; flex-direction: column; gap: 2px; }
+.mtxt b { font-family: var(--font-display); font-size: 1.05rem; font-weight: 600; }
+.mtxt .k { color: var(--muted); font-size: 0.9rem; font-variant-numeric: tabular-nums; }
+.mtxt .f { color: var(--muted); font-size: 0.85rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.plus { flex: none; width: 44px; height: 44px; margin-right: 12px; border-radius: 50%; border: 0; background: var(--accent); color: var(--accent-ink); font-size: 1.7rem; line-height: 1; }
+.dent .ent { padding-left: 0; }
 @media (prefers-reduced-motion: no-preference) { .bar > i { transition: width .25s ease; } }
 </style>
 
@@ -249,7 +261,7 @@ label.lb { font-size: 0.8rem; color: var(--muted); display: block; margin-bottom
   try { days = JSON.parse(localStorage.getItem(KEY) || "{}") || {}; } catch (e) { days = {}; }
   var today = iso(new Date());
   var sel = today, tab = "oggi", sub = "obiettivi";
-  var S = { q: "", local: [], online: [], ai: [], msg: "", busy: "", pick: null, hasAI: false, open: null };
+  var S = { q: "", local: [], online: [], ai: [], msg: "", busy: "", pick: null, hasAI: false, open: null, meal: null };
 
   function norm(r) {
     r = r || {};
@@ -379,7 +391,29 @@ label.lb { font-size: 0.8rem; color: var(--muted); display: block; margin-bottom
       '<div class="hl">' + (left >= 0 ? "Restano " + fmt(left) + " kcal" : "Oltre di " + fmt(-left) + " kcal") + "</div></div></div>";
   }
 
+  function viewMeal(i) {
+    var r = norm(days[sel]), es = [], mt = { k: 0, p: 0, c: 0, f: 0 };
+    r.entries.forEach(function (e, ix) { if (e.m === i) { es.push([e, ix]); mt.k += e.k; mt.p += e.p; mt.c += e.c; mt.f += e.f; } });
+    var h = '<div class="daynav"><button class="iconbtn" data-k="back" aria-label="Torna ai pasti">‹</button><div class="title">' + MEALS[i] + '</div><span style="width:44px"></span></div>';
+    h += '<section class="card m' + i + '"><div class="row"><span class="muted">' + longDate(sel) + '</span></div>' +
+      '<div class="kcal"><span class="big">' + fmt(mt.k) + '</span><span class="muted">kcal</span></div>' +
+      '<div class="muted">Carboidrati ' + r1(mt.c) + ' g · Proteine ' + r1(mt.p) + ' g · Grassi ' + r1(mt.f) + ' g</div>' +
+      (i === 4 ? '<div class="muted">Ultimo pasto: usalo per far quadrare i nutrienti.</div>' : "") +
+      '<button class="check" data-k="meal-' + i + '" aria-pressed="' + !!r.meals[i] + '"><span class="box">✓</span><span class="t">Pasto fatto</span></button></section>';
+    h += '<section class="card dent"><h2>Alimenti</h2>';
+    if (!es.length) h += '<p class="muted">Nessun alimento in questo pasto. Aggiungi il primo.</p>';
+    es.forEach(function (x) {
+      h += '<div class="ent"><span class="nm">' + esc(x[0].n) + '</span><span class="kc">' + fmt(x[0].g) + " g · " + fmt(x[0].k) + ' kcal</span><button class="x" data-k="del-' + x[1] + '" aria-label="Elimina ' + esc(x[0].n) + '">✕</button></div>';
+    });
+    h += "</section>";
+    h += '<section class="card">';
+    if (S.open === i) h += searchHtml() + '<div class="btns"><button class="btn" data-k="close">Chiudi ricerca</button></div>';
+    else h += '<button class="btn acc" data-k="open-' + i + '">+ Aggiungi alimento</button>';
+    return h + "</section>";
+  }
+
   function viewOggi() {
+    if (S.meal !== null) return viewMeal(S.meal);
     var r = norm(days[sel]);
     var done = goalsDone(r), nd = done.filter(Boolean).length;
     var pct = Math.min(100, Math.round(r.water / GOAL * 100));
@@ -395,32 +429,21 @@ label.lb { font-size: 0.8rem; color: var(--muted); display: block; margin-bottom
       '<button class="pill" data-k="train-t" aria-pressed="' + (r.train === "t") + '">Allenamento</button>' +
       '<button class="pill" data-k="train-r" aria-pressed="' + (r.train === "r") + '">Riposo</button></div></div>';
 
+    h += '<div class="row"><h2>I 5 pasti</h2><span class="muted">' + r.meals.filter(Boolean).length + ' su 5 fatti</span></div><section class="card mlist">';
+    MEALS.forEach(function (m, i) {
+      var names = [], mk = 0;
+      r.entries.forEach(function (e) { if (e.m === i) { names.push(e.n); mk += e.k; } });
+      h += '<div class="mrow m' + i + '"><button class="mmain" data-k="go-' + i + '" aria-label="' + m + ', apri il pasto"><span class="ring2' + (r.meals[i] ? " done" : "") + '"><span class="num">' + (i + 1) + '</span></span>' +
+        '<span class="mtxt"><b>' + m + ' ›</b><span class="k">' + fmt(mk) + ' kcal</span>' + (names.length ? '<span class="f">' + esc(names.join(", ")) + "</span>" : "") + '</span></button>' +
+        '<button class="plus" data-k="plus-' + i + '" aria-label="Aggiungi alimento a ' + m.toLowerCase() + '">+</button></div>';
+    });
+    h += "</section>";
+
     h += '<section class="card"><div class="row"><h2>Acqua</h2><span class="muted">obiettivo ' + fmtL(GOAL) + ' L</span></div>' +
       '<div class="big">' + fmtL(r.water) + ' <small>/ ' + fmtL(GOAL) + ' L</small></div>' +
       '<div class="bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="' + pct + '"><i style="width:' + pct + '%"></i></div><div class="glasses">';
     for (var g = 1; g <= 12; g++) h += '<button class="glass" data-k="glass-' + g + '" aria-pressed="' + (r.water >= g * STEP) + '" aria-label="Bicchiere ' + g + '"></button>';
     h += '</div></section>';
-
-    h += '<div class="row"><h2>I 5 pasti</h2><span class="muted">' + r.meals.filter(Boolean).length + ' su 5 fatti</span></div>';
-    MEALS.forEach(function (m, i) {
-      var es = [], mt = { k: 0, p: 0, c: 0, f: 0 };
-      r.entries.forEach(function (e, ix) { if (e.m === i) { es.push([e, ix]); mt.k += e.k; mt.p += e.p; mt.c += e.c; mt.f += e.f; } });
-      var bits = [];
-      if (es.length) bits.push(fmt(mt.k) + " kcal · P " + r1(mt.p) + " · C " + r1(mt.c) + " · G " + r1(mt.f));
-      if (i === 4) bits.push("ultimo pasto: usalo per far quadrare i nutrienti");
-      h += '<section class="card mealcard m' + i + '"><button class="check" data-k="meal-' + i + '" aria-pressed="' + !!r.meals[i] + '"><span class="box">✓</span><span class="num">' + (i + 1) + '</span><span class="t">' + m +
-        (bits.length ? '<span class="s">' + bits.join(" · ") + "</span>" : "") + "</span></button>";
-      if (es.length) {
-        h += '<div>';
-        es.forEach(function (x) {
-          h += '<div class="ent"><span class="nm">' + esc(x[0].n) + '</span><span class="kc">' + fmt(x[0].g) + " g · " + fmt(x[0].k) + ' kcal</span><button class="x" data-k="del-' + x[1] + '" aria-label="Elimina ' + esc(x[0].n) + '">✕</button></div>';
-        });
-        h += "</div>";
-      }
-      if (S.open === i) h += searchHtml() + '<div class="btns"><button class="btn" data-k="close">Chiudi ricerca</button></div>';
-      else h += '<div class="btns"><button class="btn acc" data-k="open-' + i + '">+ Aggiungi alimento</button></div>';
-      h += "</section>";
-    });
 
     h += '<section class="card"><h2>Altro</h2><div class="list">' +
       '<button class="check" data-k="fruit" aria-pressed="' + !!r.fruit + '"><span class="box">✓</span><span class="t">Almeno un frutto<span class="s">Lontano dai pasti per evitare gonfiore addominale</span></span></button>' +
@@ -506,14 +529,28 @@ label.lb { font-size: 0.8rem; color: var(--muted); display: block; margin-bottom
     var k = b.dataset.k;
     if (k.indexOf("tab-") === 0) { tab = k.slice(4); return render(); }
     if (k.indexOf("sub-") === 0) { sub = k.slice(4); return render(); }
-    if (k === "prev") { sel = addDays(sel, -1); S.open = null; S.pick = null; return render(); }
-    if (k === "next") { sel = addDays(sel, 1); S.open = null; S.pick = null; return render(); }
-    if (k === "today") { sel = today; S.open = null; S.pick = null; return render(); }
-    if (k.indexOf("day-") === 0) { sel = k.slice(4); S.open = null; S.pick = null; return render(); }
+    if (k === "prev") { sel = addDays(sel, -1); S.open = null; S.pick = null; S.meal = null; return render(); }
+    if (k === "next") { sel = addDays(sel, 1); S.open = null; S.pick = null; S.meal = null; return render(); }
+    if (k === "today") { sel = today; S.open = null; S.pick = null; S.meal = null; return render(); }
+    if (k.indexOf("day-") === 0) { sel = k.slice(4); S.open = null; S.pick = null; S.meal = null; return render(); }
     if (k.indexOf("pick-") === 0) {
       var pp = k.split("-"), it = (S[pp[1]] || [])[Number(pp[2])];
       if (it && S.open !== null) S.pick = { it: it, g: 100, meal: S.open };
       return render();
+    }
+    if (k.indexOf("go-") === 0 || k.indexOf("plus-") === 0) {
+      var plus = k.charAt(0) === "p", mi = Number(k.slice(plus ? 5 : 3));
+      S.meal = mi; S.open = plus ? mi : null; S.pick = null; S.q = ""; S.local = []; S.online = []; S.ai = []; S.msg = "";
+      render();
+      document.getElementById("view").scrollIntoView({ block: "start" });
+      if (plus) { var q1 = document.getElementById("q"); if (q1) q1.focus(); }
+      return;
+    }
+    if (k === "back") {
+      S.meal = null; S.open = null; S.pick = null; S.q = ""; S.local = []; S.online = []; S.ai = []; S.msg = "";
+      render();
+      document.getElementById("view").scrollIntoView({ block: "start" });
+      return;
     }
     if (k.indexOf("open-") === 0) {
       S.open = Number(k.slice(5)); S.pick = null; S.q = ""; S.local = []; S.online = []; S.ai = []; S.msg = "";
