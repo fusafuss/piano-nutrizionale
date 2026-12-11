@@ -1,0 +1,338 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Piano nutrizionale</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<meta name="claude:search" content="Tracker giornaliero in italiano per seguire un piano nutrizionale: spunta i 3 litri d'acqua, i 5 pasti, la frutta e i passi, con vista settimanale e pasto libero. Include schede di consultazione dei consigli del piano divise in note di inizio percorso, proteici, grassi e carboidrati. Simile a un habit tracker o a un diario alimentare.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&display=swap">
+<style>
+/* Layout: una colonna stretta da telefono. Due schede (Oggi / Consigli); in Oggi una pila di blocchi, in Consigli quattro finestre selezionabili. */
+:root {
+  --bg: #eef3f1;
+  --surface: #ffffff;
+  --ink: #14231d;
+  --muted: #56665f;
+  --line: #d5e0db;
+  --accent: #0e7c66;
+  --accent-ink: #ffffff;
+  --accent-soft: #dcefe9;
+  --water: #2b7bd6;
+  --water-soft: #dcebfa;
+  --font-display: "Space Grotesk", "Inter", system-ui, sans-serif;
+  --font-body: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0f1815; --surface: #172420; --ink: #e6f0eb; --muted: #9db0a7; --line: #29403a;
+    --accent: #3fbf9f; --accent-ink: #06241c; --accent-soft: #1a3a31;
+    --water: #6aaef0; --water-soft: #1b3550; color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0f1815; --surface: #172420; --ink: #e6f0eb; --muted: #9db0a7; --line: #29403a;
+  --accent: #3fbf9f; --accent-ink: #06241c; --accent-soft: #1a3a31;
+  --water: #6aaef0; --water-soft: #1b3550; color-scheme: dark;
+}
+* { box-sizing: border-box; }
+body {
+  background: var(--bg); color: var(--ink); font-family: var(--font-body); font-size: 16px; line-height: 1.45;
+  padding-block: 20px 40px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+}
+.wrap { max-width: 640px; margin: 0 auto; display: flex; flex-direction: column; gap: 16px; }
+h1, h2, h3 { font-family: var(--font-display); margin: 0; text-wrap: balance; }
+h1 { font-size: 1.6rem; font-weight: 700; letter-spacing: -0.01em; }
+h2 { font-size: 1.1rem; font-weight: 600; }
+button { font: inherit; color: inherit; cursor: pointer; }
+button:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+.tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; background: var(--line); padding: 4px; border-radius: 12px; }
+.tab { border: 0; background: transparent; padding: 10px; border-radius: 9px; font-weight: 600; color: var(--muted); }
+.tab[aria-selected="true"] { background: var(--surface); color: var(--ink); }
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 16px; display: flex; flex-direction: column; gap: 12px; }
+.row { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.muted { color: var(--muted); font-size: 0.9rem; }
+.daynav { display: flex; align-items: center; gap: 8px; }
+.daynav .title { flex: 1; min-width: 0; text-align: center; font-family: var(--font-display); font-weight: 600; font-size: 1.15rem; }
+.iconbtn { width: 44px; height: 44px; border-radius: 12px; border: 1px solid var(--line); background: var(--surface); font-size: 1.2rem; }
+.pill { border: 1px solid var(--line); background: var(--surface); border-radius: 999px; padding: 8px 14px; font-weight: 500; font-size: 0.9rem; min-height: 40px; }
+.pill[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+.big { font-family: var(--font-display); font-size: 2rem; font-weight: 700; font-variant-numeric: tabular-nums; line-height: 1.1; }
+.big small { font-size: 1rem; font-weight: 500; color: var(--muted); }
+.bar { height: 10px; background: var(--water-soft); border-radius: 99px; overflow: hidden; }
+.bar > i { display: block; height: 100%; background: var(--water); border-radius: 99px; }
+.glasses { display: grid; grid-template-columns: repeat(6, 1fr); gap: 6px; }
+.glass { height: 44px; border-radius: 6px 6px 12px 12px; border: 2px solid var(--water); background: transparent; }
+.glass[aria-pressed="true"] { background: var(--water); }
+.btns { display: flex; gap: 8px; flex-wrap: wrap; }
+.btn { border: 1px solid var(--line); background: var(--surface); border-radius: 10px; padding: 10px 14px; font-weight: 600; min-height: 44px; }
+.btn.primary { background: var(--water); border-color: var(--water); color: #fff; }
+:root[data-theme="dark"] .btn.primary { color: #06182a; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .btn.primary { color: #06182a; } }
+.check { display: flex; align-items: center; gap: 12px; width: 100%; text-align: left; border: 1px solid var(--line); background: var(--surface); border-radius: 12px; padding: 12px; min-height: 52px; }
+.check .box { flex: none; width: 26px; height: 26px; border-radius: 8px; border: 2px solid var(--muted); display: grid; place-items: center; font-weight: 700; color: transparent; }
+.check[aria-pressed="true"] { background: var(--accent-soft); border-color: var(--accent); }
+.check[aria-pressed="true"] .box { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+.check .t { flex: 1; min-width: 0; }
+.check .s { display: block; color: var(--muted); font-size: 0.85rem; }
+.list { display: flex; flex-direction: column; gap: 8px; }
+.week { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; }
+.wd { border: 1px solid var(--line); background: var(--surface); border-radius: 10px; padding: 8px 2px; display: flex; flex-direction: column; align-items: center; gap: 4px; min-width: 0; font-variant-numeric: tabular-nums; }
+.wd[aria-current="true"] { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent); }
+.wd .l { font-size: 0.75rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
+.wd .n { font-weight: 600; }
+.segs { display: flex; gap: 2px; }
+.segs i { width: 6px; height: 6px; border-radius: 50%; background: var(--line); }
+.segs i.on { background: var(--accent); }
+.wd .f { font-size: 0.65rem; color: var(--muted); height: 1em; line-height: 1; }
+.sub { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 2px; }
+.sub .pill { white-space: nowrap; }
+.tips { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 10px; }
+.tips li { display: flex; gap: 10px; }
+.tips li::before { content: ""; flex: none; width: 6px; height: 6px; border-radius: 50%; background: var(--accent); margin-top: 0.6em; }
+.foods { margin: 0; display: flex; flex-direction: column; gap: 12px; }
+.foods div { border-top: 1px solid var(--line); padding-top: 10px; }
+.foods div:first-child { border-top: 0; padding-top: 0; }
+.foods dt { font-family: var(--font-display); font-weight: 600; color: var(--accent); }
+.foods dd { margin: 2px 0 0; }
+.status { font-size: 0.8rem; color: var(--muted); text-align: center; }
+@media (prefers-reduced-motion: no-preference) { .bar > i { transition: width .25s ease; } }
+</style>
+
+</head>
+<body>
+<div class="wrap">
+  <header class="row">
+    <h1>Piano nutrizionale</h1>
+  </header>
+  <div class="tabs" role="tablist" id="tabs"></div>
+  <main id="view" class="wrap" style="gap:16px"></main>
+  <div class="status" id="status"></div>
+</div>
+
+<script>
+(function () {
+  var GOAL = 3000, STEP = 250;
+  var MEALS = ["Colazione", "Spuntino mattina", "Pranzo", "Merenda", "Cena"];
+  var KEY = "piano-nutrizionale-v1";
+  var DOW = ["L", "M", "M", "G", "V", "S", "D"];
+
+  var NOTE = [
+    "1 pasto libero a settimana",
+    "Utilizza l'ultimo pasto della giornata per far quadrare i nutrienti",
+    "Bevi almeno 3 litri di acqua, se ne bevi molti di meno raggiungili gradualmente.",
+    "Attenzione ai giorni di riposo e i giorni di allenamento, cambiano i nutrienti.",
+    "Pesare tutti gli alimenti a crudo.",
+    "Patate, zucca, carote sono da considerarsi carboidrati quindi sono da contare.",
+    "Evitare bevande zuccherate, bibite, bevande energetiche, succhi di frutta e alcolici.",
+    "Cotture ai ferri, alla griglia, al cartoccio, al vapore, al forno, in friggitrice ad aria.",
+    "Evitare fritture, cotture con grassi (olio, burro)",
+    "Dolci solo in rare occasioni (compleanni o feste) piuttosto mangia 2 quadratini di cioccolato fondente.",
+    "Pizza una volta a settimana (da mangiare nel pasto libero)",
+    "Mangia almeno un frutto al giorno (lontano dai pasti per evitare gonfiore addominale)",
+    "Fai almeno 8000-10000 passi al giorno.",
+    "Cerca di evitare cibi processati che aumentano l'infiammazione"
+  ];
+  var FOODS = {
+    proteici: [
+      ["Carne bianca", "Pollo, tacchino, coniglio"],
+      ["Carne rossa", "Manzo, vitello, cavallo, lonza"],
+      ["Pesce bianco", "Merluzzo, orata, branzino, pangasio, sogliola, tonno fresco, pesce spada"],
+      ["Pesce grasso", "Salmone fresco (no affumicato), trota"],
+      ["Scatolame", "Filetto di salmone al naturale, sgombro al naturale, tonno al naturale"],
+      ["Uova", "Intere o albumi pastorizzati"],
+      ["Proteine", "Proteine whey isolate 90%+"],
+      ["Latticini", "Yogurt greco, fiocchi di latte, mozzarella, grana e formaggi a pasta dura"],
+      ["Affettati", "Pollo, tacchino, bresaola, cotto sgrassato"]
+    ],
+    grassi: [
+      ["Olio", "Olio di oliva extra vergine"],
+      ["Frutta secca", "Mandorle, nocciole, anacardi, burri vari 100% (arachidi, mandorle, anacardi, pistacchio)"],
+      ["Frutta fresca", "Avocado"]
+    ],
+    carboidrati: [
+      ["Primi", "Pasta integrale, riso integrale, basmati, venere"],
+      ["Frutta fresca", "Banane, mele, frutti di bosco ecc."],
+      ["Colazione", "Biscotti secchi o integrali, muesli, fiocchi d'avena, fette biscottate"],
+      ["Secondi", "Pane integrale, gallette, wasa, patate, polenta"],
+      ["Farine", "Farina d'avena, farina di riso"],
+      ["Verdure", "Verdura a piacere, non ci sono restrizioni"],
+      ["Legumi", "Fonte mista di carboidrati e proteine"]
+    ]
+  };
+  var SUBS = [["note", "Note di inizio percorso"], ["proteici", "Proteici"], ["grassi", "Grassi"], ["carboidrati", "Carboidrati"]];
+
+  function pad(n) { return String(n).padStart(2, "0"); }
+  function iso(d) { return d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate()); }
+  function parse(s) { var p = s.split("-").map(Number); return new Date(p[0], p[1] - 1, p[2]); }
+  function addDays(s, n) { var d = parse(s); d.setDate(d.getDate() + n); return iso(d); }
+  function mondayOf(s) { var d = parse(s); var w = (d.getDay() + 6) % 7; d.setDate(d.getDate() - w); return iso(d); }
+
+  var days = {};
+  try { days = JSON.parse(localStorage.getItem(KEY) || "{}") || {}; } catch (e) { days = {}; }
+  var today = iso(new Date());
+  var sel = today, tab = "oggi", sub = "note";
+
+  function norm(r) {
+    r = r || {};
+    var m = [];
+    for (var i = 0; i < 5; i++) m.push(r.meals && r.meals[i] ? 1 : 0);
+    return { water: Math.max(0, Math.min(6000, Number(r.water) || 0)), meals: m, fruit: r.fruit ? 1 : 0, steps: r.steps ? 1 : 0, free: r.free ? 1 : 0, train: r.train === "t" || r.train === "r" ? r.train : "" };
+  }
+  function goalsDone(r) { return [r.water >= GOAL, r.meals.every(Boolean), !!r.fruit, !!r.steps]; }
+
+  /* salvataggio: locale sempre, db privato se disponibile */
+  var col = null, dirty = {}, chain = Promise.resolve();
+  function saveLocal() { try { localStorage.setItem(KEY, JSON.stringify(days)); } catch (e) {} }
+  function flush() {
+    if (!col) return;
+    Object.keys(dirty).forEach(function (k) {
+      delete dirty[k];
+      var data = norm(days[k]);
+      chain = chain.then(function () { return col.doc(k).set(data); }).catch(function () { setStatus("Salvato solo su questo dispositivo."); });
+    });
+  }
+  var flushTimer = null;
+  function persist(k) { saveLocal(); dirty[k] = 1; clearTimeout(flushTimer); flushTimer = setTimeout(flush, 400); }
+  function setStatus(t) { document.getElementById("status").textContent = t || ""; }
+
+  function mutate(k, fn) { var r = norm(days[k]); fn(r); days[k] = r; persist(k); render(); }
+
+  function use(n) { return window.claude && window.claude.use ? window.claude.use(n) : Promise.resolve(null); }
+  (async function initDb() {
+    try {
+      var res = await Promise.all([use("user"), use("db")]);
+      var user = res[0], db = res[1];
+      if (!user || !db) return;
+      var id = await user.id();
+      if (!id) return;
+      var c = db.collection("data/users/" + id);
+      var seeded = false;
+      c.onSnapshot(function (snap) {
+        var changed = false, seen = {};
+        snap.docs.forEach(function (d) {
+          seen[d.id] = 1;
+          if (dirty[d.id]) return;
+          var v = norm(d.data());
+          if (JSON.stringify(v) !== JSON.stringify(norm(days[d.id]))) { days[d.id] = v; changed = true; }
+        });
+        if (!snap.metadata.fromCache && !seeded) {
+          seeded = true; col = c;
+          Object.keys(days).forEach(function (k) { if (!seen[k]) dirty[k] = 1; });
+          flush();
+        }
+        if (changed) { saveLocal(); render(); }
+      }, function () { col = null; });
+    } catch (e) { /* resta il salvataggio locale */ }
+  })();
+
+  function fmtL(ml) { return (ml / 1000).toLocaleString("it-IT", { maximumFractionDigits: 2 }); }
+  function longDate(s) {
+    var t = parse(s).toLocaleDateString("it-IT", { weekday: "long", day: "numeric", month: "long" });
+    return t.charAt(0).toUpperCase() + t.slice(1);
+  }
+
+  function viewOggi() {
+    var r = norm(days[sel]);
+    var done = goalsDone(r), nd = done.filter(Boolean).length;
+    var pct = Math.min(100, Math.round(r.water / GOAL * 100));
+    var h = "";
+    h += '<div class="daynav">' +
+      '<button class="iconbtn" data-k="prev" aria-label="Giorno precedente">‹</button>' +
+      '<div class="title">' + longDate(sel) + '</div>' +
+      '<button class="iconbtn" data-k="next" aria-label="Giorno successivo">›</button></div>';
+    h += '<div class="row"><span class="muted">' + nd + ' obiettivi su 4 completati' + (sel === today ? "" : "") + '</span>' +
+      (sel !== today ? '<button class="pill" data-k="today">Torna a oggi</button>' : "") + '</div>';
+    h += '<div class="row" role="group" aria-label="Tipo di giornata"><span class="muted">Giornata</span><div class="btns">' +
+      '<button class="pill" data-k="train-t" aria-pressed="' + (r.train === "t") + '">Allenamento</button>' +
+      '<button class="pill" data-k="train-r" aria-pressed="' + (r.train === "r") + '">Riposo</button></div></div>';
+
+    h += '<section class="card"><div class="row"><h2>Acqua</h2><span class="muted">obiettivo ' + fmtL(GOAL) + ' L</span></div>' +
+      '<div class="big">' + fmtL(r.water) + ' <small>/ ' + fmtL(GOAL) + ' L</small></div>' +
+      '<div class="bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="' + pct + '"><i style="width:' + pct + '%"></i></div>';
+    h += '<div class="glasses">';
+    for (var g = 1; g <= 12; g++) h += '<button class="glass" data-k="glass-' + g + '" aria-pressed="' + (r.water >= g * STEP) + '" aria-label="Bicchiere ' + g + ' da ' + STEP + ' ml"></button>';
+    h += '</div><div class="btns">' +
+      '<button class="btn" data-k="w-250m">−250 ml</button>' +
+      '<button class="btn primary" data-k="w-250">+250 ml</button>' +
+      '<button class="btn primary" data-k="w-500">+500 ml</button>' +
+      '<button class="btn" data-k="w-full">3 litri fatti</button></div></section>';
+
+    h += '<section class="card"><div class="row"><h2>Pasti</h2><span class="muted">' + r.meals.filter(Boolean).length + ' su 5</span></div><div class="list">';
+    MEALS.forEach(function (m, i) {
+      h += '<button class="check" data-k="meal-' + i + '" aria-pressed="' + !!r.meals[i] + '"><span class="box">✓</span><span class="t">' + m +
+        (i === 4 ? '<span class="s">Ultimo pasto: usalo per far quadrare i nutrienti</span>' : "") + '</span></button>';
+    });
+    h += '</div></section>';
+
+    h += '<section class="card"><h2>Altro</h2><div class="list">' +
+      '<button class="check" data-k="fruit" aria-pressed="' + !!r.fruit + '"><span class="box">✓</span><span class="t">Almeno un frutto<span class="s">Lontano dai pasti per evitare gonfiore addominale</span></span></button>' +
+      '<button class="check" data-k="steps" aria-pressed="' + !!r.steps + '"><span class="box">✓</span><span class="t">8000-10000 passi<span class="s">Almeno 8000 al giorno</span></span></button>' +
+      '<button class="check" data-k="free" aria-pressed="' + !!r.free + '"><span class="box">✓</span><span class="t">Pasto libero<span class="s">Uno a settimana, anche la pizza</span></span></button>' +
+      '</div></section>';
+
+    var mon = mondayOf(sel), freeCount = 0, wk = "";
+    for (var i = 0; i < 7; i++) {
+      var k = addDays(mon, i), wr = norm(days[k]), gd = goalsDone(wr);
+      if (wr.free) freeCount++;
+      wk += '<button class="wd" data-k="day-' + k + '"' + (k === sel ? ' aria-current="true"' : "") + ' aria-label="' + longDate(k) + ', ' + gd.filter(Boolean).length + ' obiettivi su 4">' +
+        '<span class="l">' + DOW[i] + '</span><span class="n">' + parse(k).getDate() + '</span><span class="segs">' +
+        gd.map(function (x) { return '<i class="' + (x ? "on" : "") + '"></i>'; }).join("") + '</span><span class="f">' + (wr.free ? "libero" : "") + '</span></button>';
+    }
+    h += '<section class="card"><div class="row"><h2>Settimana</h2><span class="muted">Pasto libero ' + freeCount + '/1</span></div><div class="week">' + wk + '</div>' +
+      '<div class="muted">I quattro punti: acqua, 5 pasti, frutta, passi.</div></section>';
+    return h;
+  }
+
+  function viewConsigli() {
+    var h = '<div class="sub" role="tablist" aria-label="Sezioni dei consigli">';
+    SUBS.forEach(function (s) { h += '<button class="pill" role="tab" data-k="sub-' + s[0] + '" aria-pressed="' + (sub === s[0]) + '">' + s[1] + '</button>'; });
+    h += '</div><section class="card">';
+    if (sub === "note") {
+      h += '<h2>Note di inizio percorso</h2><ul class="tips">' + NOTE.map(function (t) { return "<li><span>" + t + "</span></li>"; }).join("") + "</ul>";
+    } else {
+      var title = SUBS.filter(function (s) { return s[0] === sub; })[0][1];
+      h += "<h2>" + title + '</h2><dl class="foods">' + FOODS[sub].map(function (f) { return "<div><dt>" + f[0] + "</dt><dd>" + f[1] + "</dd></div>"; }).join("") + "</dl>";
+    }
+    return h + "</section>";
+  }
+
+  function render() {
+    var a = document.activeElement, key = a && a.dataset ? a.dataset.k : null;
+    document.getElementById("tabs").innerHTML =
+      '<button class="tab" role="tab" data-k="tab-oggi" aria-selected="' + (tab === "oggi") + '">Oggi</button>' +
+      '<button class="tab" role="tab" data-k="tab-consigli" aria-selected="' + (tab === "consigli") + '">Consigli</button>';
+    document.getElementById("view").innerHTML = tab === "oggi" ? viewOggi() : viewConsigli();
+    if (key) { var el = document.querySelector('[data-k="' + key + '"]'); if (el) el.focus(); }
+  }
+
+  document.addEventListener("click", function (e) {
+    var b = e.target.closest("[data-k]");
+    if (!b) return;
+    var k = b.dataset.k;
+    if (k.indexOf("tab-") === 0) { tab = k.slice(4); return render(); }
+    if (k.indexOf("sub-") === 0) { sub = k.slice(4); return render(); }
+    if (k === "prev") { sel = addDays(sel, -1); return render(); }
+    if (k === "next") { sel = addDays(sel, 1); return render(); }
+    if (k === "today") { sel = today; return render(); }
+    if (k.indexOf("day-") === 0) { sel = k.slice(4); return render(); }
+    var d = sel;
+    if (k === "w-250") return mutate(d, function (r) { r.water = Math.min(6000, r.water + 250); });
+    if (k === "w-500") return mutate(d, function (r) { r.water = Math.min(6000, r.water + 500); });
+    if (k === "w-250m") return mutate(d, function (r) { r.water = Math.max(0, r.water - 250); });
+    if (k === "w-full") return mutate(d, function (r) { r.water = Math.max(r.water, GOAL); });
+    if (k.indexOf("glass-") === 0) { var n = Number(k.slice(6)) * STEP; return mutate(d, function (r) { r.water = r.water === n ? n - STEP : n; }); }
+    if (k.indexOf("meal-") === 0) { var i = Number(k.slice(5)); return mutate(d, function (r) { r.meals[i] = r.meals[i] ? 0 : 1; }); }
+    if (k === "fruit" || k === "steps" || k === "free") return mutate(d, function (r) { r[k] = r[k] ? 0 : 1; });
+    if (k === "train-t" || k === "train-r") { var v = k.slice(6); return mutate(d, function (r) { r.train = r.train === v ? "" : v; }); }
+  });
+
+  render();
+})();
+</script>
+
+</body>
+</html>
