@@ -360,16 +360,7 @@ label.lb { font-size: 0.8rem; color: var(--muted); display: block; margin-bottom
       '<div class="muted">' + (left >= 0 ? "Restano " + fmt(left) + " kcal" : "Oltre di " + fmt(-left) + " kcal") + "</div>" +
       macroRow("Carboidrati", t.c, TARGET.c) + macroRow("Proteine", t.p, TARGET.p) + macroRow("Grassi", t.f, TARGET.f) + "</section>";
 
-    h += '<section class="card"><div class="row"><h2>Acqua</h2><span class="muted">obiettivo ' + fmtL(GOAL) + ' L</span></div>' +
-      '<div class="big">' + fmtL(r.water) + ' <small>/ ' + fmtL(GOAL) + ' L</small></div>' +
-      '<div class="bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="' + pct + '"><i style="width:' + pct + '%"></i></div>';
-    h += '<div class="glasses">';
-    for (var g = 1; g <= 12; g++) h += '<button class="glass" data-k="glass-' + g + '" aria-pressed="' + (r.water >= g * STEP) + '" aria-label="Bicchiere ' + g + ' da ' + STEP + ' ml"></button>';
-    h += '</div><div class="btns">' +
-      '<button class="btn" data-k="w-250m">−250 ml</button>' +
-      '<button class="btn primary" data-k="w-250">+250 ml</button>' +
-      '<button class="btn primary" data-k="w-500">+500 ml</button>' +
-      '<button class="btn" data-k="w-full">3 litri fatti</button></div></section>';
+    h += '<section class="card"><h2>Acqua</h2><button class="check" data-k="water" aria-pressed="' + (r.water >= GOAL) + '"><span class="box">✓</span><span class="t">Ho bevuto i 3 litri<span class="s">Almeno 3 litri al giorno</span></span></button></section>';
 
     h += '<div class="row"><h2>I 5 pasti</h2><span class="muted">' + r.meals.filter(Boolean).length + ' su 5 fatti</span></div>';
     MEALS.forEach(function (m, i) {
@@ -519,6 +510,7 @@ label.lb { font-size: 0.8rem; color: var(--muted); display: block; margin-bottom
     if (k === "ai") return estimateAI();
     if (k.indexOf("del-") === 0) { var ix = Number(k.slice(4)); return mutate(sel, function (r) { r.entries.splice(ix, 1); }); }
     var d = sel;
+    if (k === "water") return mutate(d, function (r) { r.water = r.water >= GOAL ? 0 : GOAL; });
     if (k === "w-250") return mutate(d, function (r) { r.water = Math.min(6000, r.water + 250); });
     if (k === "w-500") return mutate(d, function (r) { r.water = Math.min(6000, r.water + 500); });
     if (k === "w-250m") return mutate(d, function (r) { r.water = Math.max(0, r.water - 250); });
