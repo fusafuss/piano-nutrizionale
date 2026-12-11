@@ -22,6 +22,8 @@
   --water: #2b7bd6;
   --water-soft: #dcebfa;
   --warn: #b45309;
+  --hero-a: #0f766e;
+  --hero-b: #15803d;
   --font-display: "Space Grotesk", "Inter", system-ui, sans-serif;
   --font-body: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
 }
@@ -29,13 +31,13 @@
   :root:not([data-theme="light"]) {
     --bg: #0f1815; --surface: #172420; --ink: #e6f0eb; --muted: #9db0a7; --line: #29403a;
     --accent: #3fbf9f; --accent-ink: #06241c; --accent-soft: #1a3a31;
-    --water: #6aaef0; --water-soft: #1b3550; --warn: #f0b45a; color-scheme: dark;
+    --water: #6aaef0; --water-soft: #1b3550; --warn: #f0b45a; --hero-a: #0b524c; --hero-b: #14572a; color-scheme: dark;
   }
 }
 :root[data-theme="dark"] {
   --bg: #0f1815; --surface: #172420; --ink: #e6f0eb; --muted: #9db0a7; --line: #29403a;
   --accent: #3fbf9f; --accent-ink: #06241c; --accent-soft: #1a3a31;
-  --water: #6aaef0; --water-soft: #1b3550; --warn: #f0b45a; color-scheme: dark;
+  --water: #6aaef0; --water-soft: #1b3550; --warn: #f0b45a; --hero-a: #0b524c; --hero-b: #14572a; color-scheme: dark;
 }
 * { box-sizing: border-box; }
 body {
@@ -52,8 +54,8 @@ button { font: inherit; color: inherit; cursor: pointer; }
 button:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
 .tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; background: var(--line); padding: 4px; border-radius: 12px; }
 .tab { border: 0; background: transparent; padding: 10px; border-radius: 9px; font-weight: 600; color: var(--muted); }
-.tab[aria-selected="true"] { background: var(--surface); color: var(--ink); }
-.card { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 16px; display: flex; flex-direction: column; gap: 12px; }
+.tab[aria-selected="true"] { background: var(--accent); color: var(--accent-ink); }
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: 18px; padding: 16px; display: flex; flex-direction: column; gap: 12px; box-shadow: 0 1px 2px rgba(20,35,29,.06), 0 8px 20px rgba(20,35,29,.06); }
 .row { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
 .muted { color: var(--muted); font-size: 0.9rem; }
 .daynav { display: flex; align-items: center; gap: 8px; }
@@ -122,14 +124,31 @@ label.lb { font-size: 0.8rem; color: var(--muted); display: block; margin-bottom
 .ent .nm { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .ent .kc { color: var(--muted); white-space: nowrap; font-variant-numeric: tabular-nums; }
 .x { border: 0; background: transparent; width: 36px; height: 36px; border-radius: 8px; color: var(--muted); font-size: 1.1rem; }
+.hero { background: linear-gradient(135deg, var(--hero-a), var(--hero-b)); color: #fff; border-radius: 22px; padding: 22px 18px 18px; text-align: center; display: flex; flex-direction: column; gap: 14px; }
+.hero h1 { color: #fff; font-size: 1.8rem; }
+.hero .sub2 { margin: 0; opacity: 0.92; font-size: 0.9rem; }
+.heroin { display: flex; align-items: center; gap: 16px; text-align: left; flex-wrap: wrap; justify-content: center; }
+.ring { position: relative; width: 116px; height: 116px; flex: none; }
+.rc { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.rc b { font-family: var(--font-display); font-size: 1.5rem; }
+.rc span { font-size: 0.7rem; opacity: 0.92; }
+.hms { flex: 1; min-width: 170px; display: flex; flex-direction: column; gap: 8px; }
+.hmr { display: flex; justify-content: space-between; gap: 8px; font-size: 0.8rem; font-variant-numeric: tabular-nums; }
+.ht { height: 8px; border-radius: 99px; background: rgba(255,255,255,.25); overflow: hidden; }
+.ht i { display: block; height: 100%; border-radius: 99px; }
+.ht i.c { background: #fbbf24; } .ht i.p { background: #fb7185; } .ht i.g { background: #7dd3fc; }
+.hl { font-size: 0.85rem; font-weight: 600; }
+.num { flex: none; width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; color: #fff; font-weight: 700; font-size: 0.85rem; font-family: var(--font-display); }
+.m0 .num { background: #b45309; } .m1 .num { background: #c2410c; } .m2 .num { background: #15803d; } .m3 .num { background: #0e7490; } .m4 .num { background: #4f46e5; }
 @media (prefers-reduced-motion: no-preference) { .bar > i { transition: width .25s ease; } }
 </style>
 
 </head>
 <body>
 <div class="wrap">
-  <header class="row">
-    <h1>Piano nutrizionale</h1>
+  <header class="hero">
+    <div><h1>Piano nutrizionale</h1><p class="sub2">1450 kcal · 150 g carboidrati · 100 g proteine · 50 g grassi</p></div>
+    <div id="heroExtra"></div>
   </header>
   <div class="tabs" role="tablist" id="tabs"></div>
   <main id="view" class="wrap" style="gap:16px"></main>
@@ -338,6 +357,19 @@ label.lb { font-size: 0.8rem; color: var(--muted); display: block; margin-bottom
       pickerHtml() + '<div class="res" id="res">' + resultsHtml() + "</div>";
   }
 
+  function heroMacro(label, v, t, cls) {
+    var w = Math.min(100, Math.round(v / t * 100));
+    return '<div><div class="hmr"><span>' + label + '</span><span>' + fmt(v) + " / " + t + ' g</span></div><div class="ht"><i class="' + cls + '" style="width:' + w + '%"></i></div></div>';
+  }
+  function heroHtml(r) {
+    var t = totals(r), left = TARGET.k - t.k, C = 2 * Math.PI * 52, off = C * (1 - Math.min(1, t.k / TARGET.k));
+    return '<div class="heroin"><div class="ring"><svg viewBox="0 0 120 120" width="116" height="116" aria-hidden="true"><circle cx="60" cy="60" r="52" fill="none" stroke="rgba(255,255,255,.25)" stroke-width="10"/>' +
+      '<circle cx="60" cy="60" r="52" fill="none" stroke="' + (left < 0 ? "#fde047" : "#fff") + '" stroke-width="10" stroke-linecap="round" stroke-dasharray="' + C.toFixed(1) + '" stroke-dashoffset="' + off.toFixed(1) + '" transform="rotate(-90 60 60)"/></svg>' +
+      '<div class="rc"><b>' + fmt(t.k) + "</b><span>/ " + fmt(TARGET.k) + ' kcal</span></div></div><div class="hms">' +
+      heroMacro("Carboidrati", t.c, TARGET.c, "c") + heroMacro("Proteine", t.p, TARGET.p, "p") + heroMacro("Grassi", t.f, TARGET.f, "g") +
+      '<div class="hl">' + (left >= 0 ? "Restano " + fmt(left) + " kcal" : "Oltre di " + fmt(-left) + " kcal") + "</div></div></div>";
+  }
+
   function viewOggi() {
     var r = norm(days[sel]);
     var done = goalsDone(r), nd = done.filter(Boolean).length;
@@ -354,12 +386,6 @@ label.lb { font-size: 0.8rem; color: var(--muted); display: block; margin-bottom
       '<button class="pill" data-k="train-t" aria-pressed="' + (r.train === "t") + '">Allenamento</button>' +
       '<button class="pill" data-k="train-r" aria-pressed="' + (r.train === "r") + '">Riposo</button></div></div>';
 
-    h += '<section class="card"><div class="row"><h2>Calorie e macro</h2><span class="muted">obiettivo ' + fmt(TARGET.k) + ' kcal</span></div>' +
-      '<div class="kcal"><span class="big">' + fmt(t.k) + '</span><span class="muted">/ ' + fmt(TARGET.k) + ' kcal</span></div>' +
-      '<div class="mbar' + (left < 0 ? " over" : "") + '"><i style="width:' + Math.min(100, Math.round(t.k / TARGET.k * 100)) + '%"></i></div>' +
-      '<div class="muted">' + (left >= 0 ? "Restano " + fmt(left) + " kcal" : "Oltre di " + fmt(-left) + " kcal") + "</div>" +
-      macroRow("Carboidrati", t.c, TARGET.c) + macroRow("Proteine", t.p, TARGET.p) + macroRow("Grassi", t.f, TARGET.f) + "</section>";
-
     h += '<section class="card"><h2>Acqua</h2><button class="check" data-k="water" aria-pressed="' + (r.water >= GOAL) + '"><span class="box">✓</span><span class="t">Ho bevuto i 3 litri<span class="s">Almeno 3 litri al giorno</span></span></button></section>';
 
     h += '<div class="row"><h2>I 5 pasti</h2><span class="muted">' + r.meals.filter(Boolean).length + ' su 5 fatti</span></div>';
@@ -369,7 +395,7 @@ label.lb { font-size: 0.8rem; color: var(--muted); display: block; margin-bottom
       var bits = [];
       if (es.length) bits.push(fmt(mt.k) + " kcal · P " + r1(mt.p) + " · C " + r1(mt.c) + " · G " + r1(mt.f));
       if (i === 4) bits.push("ultimo pasto: usalo per far quadrare i nutrienti");
-      h += '<section class="card mealcard"><button class="check" data-k="meal-' + i + '" aria-pressed="' + !!r.meals[i] + '"><span class="box">✓</span><span class="t">' + (i + 1) + ". " + m +
+      h += '<section class="card mealcard m' + i + '"><button class="check" data-k="meal-' + i + '" aria-pressed="' + !!r.meals[i] + '"><span class="box">✓</span><span class="num">' + (i + 1) + '</span><span class="t">' + m +
         (bits.length ? '<span class="s">' + bits.join(" · ") + "</span>" : "") + "</span></button>";
       if (es.length) {
         h += '<div>';
@@ -472,6 +498,7 @@ label.lb { font-size: 0.8rem; color: var(--muted); display: block; margin-bottom
     document.getElementById("tabs").innerHTML =
       '<button class="tab" role="tab" data-k="tab-oggi" aria-selected="' + (tab === "oggi") + '">Oggi</button>' +
       '<button class="tab" role="tab" data-k="tab-consigli" aria-selected="' + (tab === "consigli") + '">Consigli</button>';
+    document.getElementById("heroExtra").innerHTML = tab === "oggi" ? heroHtml(norm(days[sel])) : "";
     document.getElementById("view").innerHTML = tab === "oggi" ? viewOggi() : viewConsigli();
     if (key) { var el = document.querySelector('[data-k="' + key + '"]'); if (el) { el.focus(); if (caret !== null && el.setSelectionRange) { try { el.setSelectionRange(caret, caret); } catch (e) {} } } }
   }
