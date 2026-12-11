@@ -323,12 +323,11 @@ label.lb { font-size: 0.8rem; color: var(--muted); display: block; margin-bottom
   function updateRes() { var el = document.getElementById("res"); if (el) el.innerHTML = resultsHtml(); }
   function resultsHtml() {
     var h = "";
-    if (!S.q.trim()) return '<p class="muted">Scrivi un alimento per cercarlo online, ad esempio petto di pollo, pasta barilla o mela. I valori sono per 100 g.</p>';
+    if (!S.q.trim()) return '<p class="muted">' + (S.hasAI ? "Scrivi un alimento: l'AI stima calorie e macro per 100 g." : "Scrivi un alimento per cercarlo online, ad esempio petto di pollo, pasta barilla o mela. I valori sono per 100 g.") + "</p>";
     S.ai.forEach(function (it, i) { h += itemHtml(it, "ai", i, "Stima AI"); });
     S.online.forEach(function (it, i) { h += itemHtml(it, "online", i, "Online"); });
     if (S.msg) h += '<p class="muted">' + esc(S.msg) + "</p>";
-    if (!S.busy) h += '<div class="btns"><button class="btn" data-k="online">Cerca di nuovo</button>' +
-      (S.hasAI ? '<button class="btn" data-k="ai">Stima con l\'AI</button>' : "") + "</div>";
+    if (!S.busy) h += '<div class="btns">' + (S.hasAI ? '<button class="btn" data-k="ai">Stima di nuovo</button>' : '<button class="btn" data-k="online">Cerca di nuovo</button>') + "</div>";
     return h;
   }
   function prevText() {
@@ -438,48 +437,88 @@ label.lb { font-size: 0.8rem; color: var(--muted); display: block; margin-bottom
     return '<section class="card"><h2>Note di inizio percorso</h2><ul class="tips">' + NOTE.map(function (t) { return "<li><span>" + t + "</span></li>"; }).join("") + "</ul></section>";
   }
 
+  function nutv(n, key) {
+    if (!n) return NaN;
+    if (Array.isArray(n)) {
+      var f = n.filter(function (x) { return x && x.name === key; })[0];
+      return f ? Number(f["100g"] !== undefined ? f["100g"] : f.value) : NaN;
+    }
+    var v = n[key + "_100g"];
+    if (v === undefined) v = n[key];
+    return v === undefined || v === null || v === "" ? NaN : Number(v);
+  }
+  function pname(v) {
+    if (v && typeof v === "object") v = v.it || v.main || v.en || v[Object.keys(v)[0]];
+    return String(v || "").trim();
+  }
+  function parseHits(list) {
+    return list.map(function (p) {
+      var nm = pname(p.product_name);
+      if (!nm) return null;
+      var n = p.nutriments, k = nutv(n, "energy-kcal");
+      if (isNaN(k)) k = nutv(n, "energy") / 4.184;
+      var pr = nutv(n, "proteins"), c = nutv(n, "carbohydrates"), f = nutv(n, "fat");
+      if ([k, pr, c, f].some(function (x) { return isNaN(x); })) return null;
+      var b = p.brands;
+      if (Array.isArray(b)) b = b[0];
+      var br = b ? " (" + String(b).split(",")[0].trim() + ")" : "";
+      return { n: (nm + br).slice(0, 80), k: k, p: pr, c: c, f: f };
+    }).filter(Boolean).filter(function (it, i, arr) { return arr.findIndex(function (o) { return o.n === it.n; }) === i; }).slice(0, 12);
+  }
+  async function getJson(url, ms) {
+    var ctl = new AbortController(), tm = setTimeout(function () { ctl.abort(); }, ms);
+    try {
+      var res = await fetch(url, { signal: ctl.signal });
+      if (!res.ok) throw new Error("errore " + res.status);
+      return await res.json();
+    } finally { clearTimeout(tm); }
+  }
   async function searchOnline() {
     var q = S.q.trim();
     if (!q) return;
-    var my = ++qSeq; S.busy = "online"; S.msg = "Cerco online…"; S.online = []; updateRes();
-    try {
-      var ctl = new AbortController();
-      var tm = setTimeout(function () { ctl.abort(); }, 9000);
-      var res = await fetch("https://it.openfoodfacts.org/cgi/search.pl?search_simple=1&action=process&json=1&page_size=24&sort_by=unique_scans_n&fields=product_name,brands,nutriments&search_terms=" + encodeURIComponent(q), { signal: ctl.signal });
-      clearTimeout(tm);
-      if (!res.ok) throw new Error("http");
-      var js = await res.json();
-      if (my !== qSeq) return;
-      S.online = (js.products || []).map(function (p) {
-        var n = p.nutriments || {}, name = String(p.product_name || "").trim();
-        if (!name) return null;
-        var k = Number(n["energy-kcal_100g"]);
-        if (isNaN(k) || n["energy-kcal_100g"] === undefined) k = Number(n["energy_100g"]) / 4.184;
-        var pr = Number(n.proteins_100g), c = Number(n.carbohydrates_100g), f = Number(n.fat_100g);
-        if ([k, pr, c, f].some(function (x) { return isNaN(x); })) return null;
-        var br = p.brands ? " (" + String(p.brands).split(",")[0].trim() + ")" : "";
-        return { n: (name + br).slice(0, 80), k: k, p: pr, c: c, f: f };
-      }).filter(Boolean).filter(function (it, i, arr) { return arr.findIndex(function (o) { return o.n === it.n; }) === i; }).slice(0, 12);
-      S.msg = S.online.length ? "" : "Nessun risultato online.";
-    } catch (e) { if (my !== qSeq) return; S.online = []; S.msg = "Ricerca online non disponibile: controlla la connessione."; }
+    var my = ++qSeq;
+    S.busy = "online"; S.msg = "Cerco online…"; S.online = []; updateRes();
+    var enc = encodeURIComponent(q), tail = "&page_size=24&fields=product_name,brands,nutriments";
+    var urls = [
+      "https://search.openfoodfacts.org/search?q=" + enc + tail + "&langs=it",
+      "https://it.openfoodfacts.org/cgi/search.pl?search_simple=1&action=process&json=1" + tail + "&search_terms=" + enc,
+      "https://world.openfoodfacts.org/cgi/search.pl?search_simple=1&action=process&json=1" + tail + "&search_terms=" + enc
+    ];
+    var found = [], failed = 0, last = "";
+    for (var i = 0; i < urls.length && !found.length; i++) {
+      try {
+        var js = await getJson(urls[i], i === 0 ? 8000 : 12000);
+        if (my !== qSeq) return;
+        found = parseHits(js.hits || js.products || []);
+      } catch (e) {
+        if (my !== qSeq) return;
+        failed++; last = e && e.name === "AbortError" ? "troppo lenta" : String((e && e.message) || e);
+      }
+    }
+    S.online = found;
+    S.msg = found.length ? "" : failed === urls.length ? "Ricerca online non disponibile (" + last + "). Riprova tra poco." : "Nessun risultato.";
     S.busy = ""; updateRes();
   }
 
+  function runSearch() { return S.hasAI ? estimateAI() : searchOnline(); }
   async function estimateAI() {
     var q = S.q.trim();
-    if (!q) return;
-    S.busy = "ai"; S.msg = "Stima in corso…"; updateRes();
+    if (q.length < 2) return;
+    var my = ++qSeq;
+    S.busy = "ai"; S.msg = "L'AI sta stimando i valori…"; S.ai = []; S.online = []; updateRes();
     try {
       var sample = await use("sample");
       if (!sample) throw new Error("none");
-      var prompt = 'Stima i valori nutrizionali medi per 100 g di "' + q.slice(0, 80) + '" (crudo se di solito si pesa a crudo). Rispondi solo con JSON: {"nome": string, "kcal": number, "proteine": number, "carboidrati": number, "grassi": number}, valori per 100 g.';
-      var out;
-      try { out = await sample.json(prompt); }
-      catch (e1) { var tx = (await sample(prompt)).text; out = JSON.parse(tx.slice(tx.indexOf("{"), tx.lastIndexOf("}") + 1)); }
-      var it = { n: String(out.nome || q).slice(0, 80), k: Number(out.kcal), p: Number(out.proteine), c: Number(out.carboidrati), f: Number(out.grassi) };
-      if ([it.k, it.p, it.c, it.f].some(function (x) { return isNaN(x) || x < 0; })) throw new Error("bad");
-      S.ai = [it]; S.msg = "Stima dell'AI: controlla i valori prima di usarli.";
-    } catch (e) { S.ai = []; S.msg = "Stima AI non disponibile."; }
+      var prompt = 'Alimento cercato: "' + q.slice(0, 80) + '". Elenca fino a 4 voci di questo alimento (varianti comuni, per esempio crudo e cotto, o tipi diversi) con i valori nutrizionali medi per 100 g, in italiano. Rispondi solo con un array JSON: [{"nome": string, "kcal": number, "proteine": number, "carboidrati": number, "grassi": number}]. Proteine, carboidrati e grassi in grammi.';
+      var out = await sample(prompt, { modelTier: "quick" });
+      if (my !== qSeq) return;
+      var tx = String((out && out.text) || out), arr = JSON.parse(tx.slice(tx.indexOf("["), tx.lastIndexOf("]") + 1));
+      S.ai = arr.map(function (o) {
+        var it = { n: String(o.nome || q).slice(0, 80), k: Number(o.kcal), p: Number(o.proteine), c: Number(o.carboidrati), f: Number(o.grassi) };
+        return [it.k, it.p, it.c, it.f].some(function (x) { return !isFinite(x) || x < 0; }) || it.k > 950 ? null : it;
+      }).filter(Boolean).slice(0, 4);
+      S.msg = S.ai.length ? "Stime dell'AI sui valori medi: controllale sull'etichetta quando puoi." : "Nessun risultato.";
+    } catch (e) { if (my !== qSeq) return; S.ai = []; S.msg = "Stima AI non disponibile. Riprova."; }
     S.busy = ""; updateRes();
   }
 
@@ -557,7 +596,7 @@ label.lb { font-size: 0.8rem; color: var(--muted); display: block; margin-bottom
     var t = e.target;
     if (t.id === "q") {
       S.q = t.value; S.online = []; S.ai = []; S.msg = ""; qSeq++; clearTimeout(qTimer);
-      if (S.q.trim().length >= 2) { S.busy = "online"; S.msg = "Cerco online…"; qTimer = setTimeout(searchOnline, 600); } else { S.busy = ""; }
+      if (S.q.trim().length >= 2) { S.busy = S.hasAI ? "ai" : "online"; S.msg = S.hasAI ? "Scrivi e attendi: l'AI stima i valori…" : "Cerco online…"; qTimer = setTimeout(runSearch, S.hasAI ? 900 : 600); } else { S.busy = ""; }
       updateRes();
     } else if (t.id === "gram" && S.pick) {
       S.pick.g = t.value;
@@ -565,7 +604,7 @@ label.lb { font-size: 0.8rem; color: var(--muted); display: block; margin-bottom
     }
   });
   document.addEventListener("keydown", function (e) {
-    if (e.key === "Enter" && e.target.id === "q") { e.preventDefault(); clearTimeout(qTimer); searchOnline(); }
+    if (e.key === "Enter" && e.target.id === "q") { e.preventDefault(); clearTimeout(qTimer); runSearch(); }
   });
   document.addEventListener("change", function (e) { if (e.target.id === "mealsel" && S.pick) S.pick.meal = Number(e.target.value); });
   use("sample").then(function (x) { if (x) { S.hasAI = true; render(); } }).catch(function () {});
