@@ -46,6 +46,8 @@ body {
   padding-left: max(16px, env(safe-area-inset-left, 0px));
   padding-right: max(16px, env(safe-area-inset-right, 0px));
 }
+.stack { display: flex; flex-direction: column; gap: 16px; width: 100%; min-width: 0; }
+.wrap > * { min-width: 0; }
 .wrap { max-width: 640px; margin: 0 auto; display: flex; flex-direction: column; gap: 16px; }
 h1, h2, h3 { font-family: var(--font-display); margin: 0; text-wrap: balance; }
 h1 { font-size: 1.6rem; font-weight: 700; letter-spacing: -0.01em; }
@@ -151,7 +153,7 @@ label.lb { font-size: 0.8rem; color: var(--muted); display: block; margin-bottom
     <div id="heroExtra"></div>
   </header>
   <div class="tabs" role="tablist" id="tabs"></div>
-  <main id="view" class="wrap" style="gap:16px"></main>
+  <main id="view" class="stack"></main>
   <div class="status" id="status"></div>
 </div>
 
@@ -429,23 +431,7 @@ label.lb { font-size: 0.8rem; color: var(--muted); display: block; margin-bottom
   }
 
   function viewConsigli() {
-    var h = '<div class="sub" role="tablist" aria-label="Sezioni dei consigli">';
-    SUBS.forEach(function (s) { h += '<button class="pill" role="tab" data-k="sub-' + s[0] + '" aria-pressed="' + (sub === s[0]) + '">' + s[1] + '</button>'; });
-    h += '</div><section class="card">';
-    if (sub === "obiettivi") {
-      h += '<h2>Obiettivi giornalieri</h2><dl class="foods">' +
-        '<div><dt>Calorie</dt><dd>1450 kcal</dd></div>' +
-        '<div><dt>Carboidrati</dt><dd>150 g (600 kcal)</dd></div>' +
-        '<div><dt>Proteine</dt><dd>100 g (400 kcal)</dd></div>' +
-        '<div><dt>Grassi</dt><dd>50 g (450 kcal)</dd></div></dl>' +
-        '<p class="muted">Carboidrati e proteine valgono 4 kcal al grammo, i grassi 9. I valori degli alimenti sono per 100 g e vanno pesati a crudo, come da indicazioni.</p>';
-    } else if (sub === "note") {
-      h += '<h2>Note di inizio percorso</h2><ul class="tips">' + NOTE.map(function (t) { return "<li><span>" + t + "</span></li>"; }).join("") + "</ul>";
-    } else {
-      var title = SUBS.filter(function (s) { return s[0] === sub; })[0][1];
-      h += "<h2>" + title + '</h2><dl class="foods">' + FOODS[sub].map(function (f) { return "<div><dt>" + f[0] + "</dt><dd>" + f[1] + "</dd></div>"; }).join("") + "</dl>";
-    }
-    return h + "</section>";
+    return '<section class="card"><h2>Note di inizio percorso</h2><ul class="tips">' + NOTE.map(function (t) { return "<li><span>" + t + "</span></li>"; }).join("") + "</ul></section>";
   }
 
   async function searchOnline() {
@@ -497,7 +483,7 @@ label.lb { font-size: 0.8rem; color: var(--muted); display: block; margin-bottom
     try { caret = a && typeof a.selectionStart === "number" ? a.selectionStart : null; } catch (e) {}
     document.getElementById("tabs").innerHTML =
       '<button class="tab" role="tab" data-k="tab-oggi" aria-selected="' + (tab === "oggi") + '">Oggi</button>' +
-      '<button class="tab" role="tab" data-k="tab-consigli" aria-selected="' + (tab === "consigli") + '">Consigli</button>';
+      '<button class="tab" role="tab" data-k="tab-consigli" aria-selected="' + (tab === "consigli") + '">Note</button>';
     document.getElementById("heroExtra").innerHTML = tab === "oggi" ? heroHtml(norm(days[sel])) : "";
     document.getElementById("view").innerHTML = tab === "oggi" ? viewOggi() : viewConsigli();
     if (key) { var el = document.querySelector('[data-k="' + key + '"]'); if (el) { el.focus(); if (caret !== null && el.setSelectionRange) { try { el.setSelectionRange(caret, caret); } catch (e) {} } } }
