@@ -127,7 +127,7 @@ label.lb { font-size: 0.8rem; color: var(--muted); display: block; margin-bottom
 .ent .kc { color: var(--muted); white-space: nowrap; font-variant-numeric: tabular-nums; }
 .x { border: 0; background: transparent; width: 36px; height: 36px; border-radius: 8px; color: var(--muted); font-size: 1.1rem; }
 .hero { background: linear-gradient(135deg, var(--hero-a), var(--hero-b)); color: #fff; border-radius: 22px; padding: 22px 18px 18px; text-align: center; display: flex; flex-direction: column; gap: 14px; }
-.hero h1 { color: #fff; font-size: 1.8rem; }
+.hero h1 { color: #fff; font-size: clamp(1.3rem, 6.5vw, 1.8rem); }
 .hero .sub2 { margin: 0; opacity: 0.92; font-size: 0.9rem; }
 .heroin { display: flex; align-items: center; gap: 16px; text-align: left; flex-wrap: wrap; justify-content: center; }
 .ring { position: relative; width: 116px; height: 116px; flex: none; }
@@ -149,7 +149,7 @@ label.lb { font-size: 0.8rem; color: var(--muted); display: block; margin-bottom
 <body>
 <div class="wrap">
   <header class="hero">
-    <div><h1>Piano nutrizionale</h1><p class="sub2">1450 kcal · 150 g carboidrati · 100 g proteine · 50 g grassi</p></div>
+    <h1>Piano nutrizionale</h1>
     <div id="heroExtra"></div>
   </header>
   <div class="tabs" role="tablist" id="tabs"></div>
@@ -388,7 +388,15 @@ label.lb { font-size: 0.8rem; color: var(--muted); display: block; margin-bottom
       '<button class="pill" data-k="train-t" aria-pressed="' + (r.train === "t") + '">Allenamento</button>' +
       '<button class="pill" data-k="train-r" aria-pressed="' + (r.train === "r") + '">Riposo</button></div></div>';
 
-    h += '<section class="card"><h2>Acqua</h2><button class="check" data-k="water" aria-pressed="' + (r.water >= GOAL) + '"><span class="box">✓</span><span class="t">Ho bevuto i 3 litri<span class="s">Almeno 3 litri al giorno</span></span></button></section>';
+    h += '<section class="card"><div class="row"><h2>Acqua</h2><span class="muted">obiettivo ' + fmtL(GOAL) + ' L</span></div>' +
+      '<div class="big">' + fmtL(r.water) + ' <small>/ ' + fmtL(GOAL) + ' L</small></div>' +
+      '<div class="bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="' + pct + '"><i style="width:' + pct + '%"></i></div><div class="glasses">';
+    for (var g = 1; g <= 12; g++) h += '<button class="glass" data-k="glass-' + g + '" aria-pressed="' + (r.water >= g * STEP) + '" aria-label="Bicchiere ' + g + '"></button>';
+    h += '</div><div class="btns">' +
+      '<button class="btn" data-k="w-250m">− Bicchiere</button>' +
+      '<button class="btn primary" data-k="w-250">+ Bicchiere</button>' +
+      '<button class="btn primary" data-k="w-500">+ Mezzo litro</button>' +
+      '<button class="btn" data-k="w-full">Tutti i 3 litri</button></div></section>';
 
     h += '<div class="row"><h2>I 5 pasti</h2><span class="muted">' + r.meals.filter(Boolean).length + ' su 5 fatti</span></div>';
     MEALS.forEach(function (m, i) {
