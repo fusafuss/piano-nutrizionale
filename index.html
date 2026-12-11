@@ -61,7 +61,7 @@ h1 { font-size: 1.6rem; font-weight: 700; letter-spacing: -0.01em; }
 h2 { font-size: 1.1rem; font-weight: 600; }
 button { font: inherit; color: inherit; cursor: pointer; }
 button:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
-.tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; background: var(--line); padding: 4px; border-radius: 12px; }
+.tabs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; background: var(--line); padding: 4px; border-radius: 12px; }
 .tab { border: 0; background: transparent; padding: 10px; border-radius: 9px; font-weight: 600; color: var(--muted); }
 .tab[aria-selected="true"] { background: var(--accent); color: var(--accent-ink); }
 .card { background: var(--surface); border: 1px solid var(--line); border-radius: 18px; padding: 16px; display: flex; flex-direction: column; gap: 12px; box-shadow: 0 1px 2px rgba(20,35,29,.06), 0 8px 20px rgba(20,35,29,.06); }
@@ -161,6 +161,15 @@ label.lb { font-size: 0.8rem; color: var(--muted); display: block; margin-bottom
 .mtxt .f { color: var(--muted); font-size: 0.85rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .plus { flex: none; width: 44px; height: 44px; margin-right: 12px; border-radius: 50%; border: 0; background: var(--accent); color: var(--accent-ink); font-size: 1.7rem; line-height: 1; }
 .dent .ent { padding-left: 0; }
+.fring { position: relative; width: 190px; height: 190px; margin: 4px auto; }
+.fc { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; gap: 2px; padding: 0 30px; }
+.fc b { font-family: var(--font-display); font-size: 1.9rem; font-variant-numeric: tabular-nums; }
+.fc span { font-size: 0.8rem; color: var(--muted); }
+.hrow { display: flex; align-items: center; gap: 8px; border-top: 1px solid var(--line); padding: 10px 0; }
+.hmain { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.hmain .muted { font-size: 0.8rem; }
+details summary { cursor: pointer; font-weight: 600; min-height: 40px; display: flex; align-items: center; }
+details[open] summary { margin-bottom: 8px; }
 @media (prefers-reduced-motion: no-preference) { .bar > i { transition: width .25s ease; } }
 </style>
 
@@ -237,10 +246,25 @@ label.lb { font-size: 0.8rem; color: var(--muted); display: block; margin-bottom
 
   var days = {};
   try { days = JSON.parse(localStorage.getItem(KEY) || "{}") || {}; } catch (e) { days = {}; }
+  var FKEY = "piano-nutrizionale-fast-v1", fdirty = 0;
+  function normFast(o) {
+    o = o || {};
+    var g = Number(o.goal);
+    if (!(g >= 1 && g <= 72)) g = 16;
+    var a = null;
+    if (o.active && Number(o.active.s) > 0) { var ag = Number(o.active.g); a = { s: Math.floor(Number(o.active.s)), g: ag >= 1 && ag <= 72 ? ag : g }; }
+    var hist = (Array.isArray(o.hist) ? o.hist : []).map(function (x) {
+      var s = Math.floor(Number(x && x.s)), e = Math.floor(Number(x && x.e)), xg = Number(x && x.g);
+      return s > 0 && e > s ? { s: s, e: e, g: xg >= 1 && xg <= 72 ? xg : g } : null;
+    }).filter(Boolean).sort(function (p, q) { return q.e - p.e; }).slice(0, 200);
+    return { goal: g, active: a, hist: hist };
+  }
+  var fast;
+  try { fast = normFast(JSON.parse(localStorage.getItem(FKEY) || "{}")); } catch (e) { fast = normFast({}); }
   var today = iso(new Date());
   var sel = today, tab = "oggi", sub = "obiettivi";
   var qSeq = 0, qTimer = null;
-  var S = { q: "", local: [], online: [], ai: [], msg: "", busy: "", pick: null, hasAI: false, open: null, meal: null };
+  var S = { q: "", local: [], online: [], ai: [], msg: "", busy: "", pick: null, hasAI: false, open: null, meal: null, fx: { start2: "", ms: "", me: "", msg: "" } };
 
   function norm(r) {
     r = r || {};
@@ -267,6 +291,11 @@ label.lb { font-size: 0.8rem; color: var(--muted); display: block; margin-bottom
       var data = norm(days[k]);
       chain = chain.then(function () { return col.doc(k).set(data); }).catch(function () { setStatus("Salvato solo su questo dispositivo."); });
     });
+    if (fdirty) {
+      fdirty = 0;
+      var fd = normFast(fast);
+      chain = chain.then(function () { return col.doc("fasting").set(fd); }).catch(function () { setStatus("Salvato solo su questo dispositivo."); });
+    }
   }
   var flushTimer = null;
   function persist(k) { saveLocal(); dirty[k] = 1; clearTimeout(flushTimer); flushTimer = setTimeout(flush, 400); }
@@ -288,6 +317,10 @@ label.lb { font-size: 0.8rem; color: var(--muted); display: block; margin-bottom
         var changed = false, seen = {};
         snap.docs.forEach(function (d) {
           seen[d.id] = 1;
+          if (d.id === "fasting") {
+            if (!fdirty) { var fv = normFast(d.data()); if (JSON.stringify(fv) !== JSON.stringify(normFast(fast))) { fast = fv; changed = true; } }
+            return;
+          }
           if (dirty[d.id]) return;
           var v = norm(d.data());
           if (JSON.stringify(v) !== JSON.stringify(norm(days[d.id]))) { days[d.id] = v; changed = true; }
@@ -295,9 +328,10 @@ label.lb { font-size: 0.8rem; color: var(--muted); display: block; margin-bottom
         if (!snap.metadata.fromCache && !seeded) {
           seeded = true; col = c;
           Object.keys(days).forEach(function (k) { if (!seen[k]) dirty[k] = 1; });
+          if (!seen.fasting && (fast.active || fast.hist.length)) fdirty = 1;
           flush();
         }
-        if (changed) { saveLocal(); render(); }
+        if (changed) { saveLocal(); try { localStorage.setItem(FKEY, JSON.stringify(fast)); } catch (e) {} render(); }
       }, function () { col = null; });
     } catch (e) { /* resta il salvataggio locale */ }
   })();
@@ -433,6 +467,57 @@ label.lb { font-size: 0.8rem; color: var(--muted); display: block; margin-bottom
     return h;
   }
 
+  var FGOALS = [12, 14, 16, 18, 20, 24], FC = 2 * Math.PI * 52;
+  function persistFast() {
+    fast = normFast(fast);
+    try { localStorage.setItem(FKEY, JSON.stringify(fast)); } catch (e) {}
+    fdirty = 1; clearTimeout(flushTimer); flushTimer = setTimeout(flush, 400);
+  }
+  function fdur(ms) { var m = Math.floor(Math.max(0, ms) / 60000); return Math.floor(m / 60) + " h " + pad(m % 60) + " min"; }
+  function fclock(ms) { var t = Math.max(0, Math.floor(ms / 1000)); return pad(Math.floor(t / 3600)) + ":" + pad(Math.floor(t % 3600 / 60)) + ":" + pad(t % 60); }
+  function fdt(ms) { return new Date(ms).toLocaleString("it-IT", { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }); }
+  function flocal(ms) { var d = new Date(ms); return iso(d) + "T" + pad(d.getHours()) + ":" + pad(d.getMinutes()); }
+  function fleft(a, now) { var rest = a.g * 3600000 - (now - a.s); return rest > 0 ? "Mancano " + fdur(rest) : "Obiettivo raggiunto da " + fdur(-rest); }
+  function goalSelect(cur) {
+    var list = FGOALS.indexOf(cur) < 0 ? FGOALS.concat([cur]).sort(function (x, y) { return x - y; }) : FGOALS;
+    return '<div><label class="lb" for="fgoal">Obiettivo</label><select class="field" id="fgoal" data-k="fgoal">' +
+      list.map(function (g) { return '<option value="' + g + '"' + (g === cur ? " selected" : "") + ">" + g + " ore</option>"; }).join("") + "</select></div>";
+  }
+  function viewDigiuno() {
+    var a = fast.active, now = Date.now(), h = "";
+    if (a) {
+      var el = now - a.s, pct = Math.min(1, el / (a.g * 3600000));
+      h += '<section class="card"><div class="row"><h2>Digiuno in corso</h2><span class="muted">obiettivo ' + a.g + ' h</span></div>' +
+        '<div class="fring"><svg viewBox="0 0 120 120" width="190" height="190" aria-hidden="true"><circle cx="60" cy="60" r="52" fill="none" style="stroke:var(--line)" stroke-width="10"/>' +
+        '<circle id="fastArc" cx="60" cy="60" r="52" fill="none" style="stroke:var(--accent)" stroke-width="10" stroke-linecap="round" stroke-dasharray="' + FC.toFixed(1) + '" stroke-dashoffset="' + (FC * (1 - pct)).toFixed(1) + '" transform="rotate(-90 60 60)"/></svg>' +
+        '<div class="fc"><b id="fastClock">' + fclock(el) + '</b><span id="fastLeft">' + fleft(a, now) + '</span></div></div>' +
+        '<div class="muted" style="text-align:center">Iniziato ' + fdt(a.s) + '</div>' +
+        '<div><label class="lb" for="fstart">Orario di inizio</label><input class="field" id="fstart" data-k="fstart-edit" type="datetime-local" max="' + flocal(now) + '" value="' + flocal(a.s) + '"></div>' +
+        goalSelect(a.g) + '<button class="btn acc" data-k="fend">Termina digiuno</button></section>';
+    } else {
+      h += '<section class="card"><h2>Inizia un digiuno</h2><p class="muted" style="margin:0">Scegli l\'obiettivo e l\'orario di inizio, poi avvia il conteggio.</p>' + goalSelect(fast.goal) +
+        '<div><label class="lb" for="fstart2">Orario di inizio</label><input class="field" id="fstart2" data-k="fstart2" type="datetime-local" max="' + flocal(now) + '" value="' + (S.fx.start2 || flocal(now)) + '"></div>' +
+        '<button class="btn acc" data-k="fstart">Inizia digiuno</button></section>';
+    }
+    var week = fast.hist.filter(function (x) { return x.e > now - 7 * 86400000; }), tot = 0;
+    week.forEach(function (x) { tot += x.e - x.s; });
+    h += '<section class="card"><h2>Ultimi 7 giorni</h2><div class="grid2"><div><div class="big">' + week.length + '</div><div class="muted">digiuni</div></div>' +
+      '<div><div class="big">' + r1(tot / 3600000) + '</div><div class="muted">ore totali' + (week.length ? ", media " + r1(tot / 3600000 / week.length) + " h" : "") + "</div></div></div></section>";
+    h += '<section class="card"><h2>Storico</h2>';
+    if (!fast.hist.length) h += '<p class="muted" style="margin:0">Nessun digiuno concluso. Quando ne termini uno compare qui.</p>';
+    fast.hist.slice(0, 30).forEach(function (x, i) {
+      var ok = x.e - x.s >= x.g * 3600000;
+      h += '<div class="hrow"><div class="hmain"><b>' + fdur(x.e - x.s) + '</b><span class="muted">' + fdt(x.s) + " → " + fdt(x.e) + '</span></div><span class="tag">' + (ok ? "Obiettivo " + x.g + " h" : "su " + x.g + " h") + '</span><button class="x" data-k="fdel-' + i + '" aria-label="Elimina digiuno">✕</button></div>';
+    });
+    h += "</section>";
+    h += '<section class="card"><details><summary>Aggiungi un digiuno passato</summary><div class="stack" style="gap:12px">' +
+      '<div><label class="lb" for="fm_s">Inizio</label><input class="field" id="fm_s" data-k="fm_s" type="datetime-local" max="' + flocal(now) + '" value="' + esc(S.fx.ms) + '"></div>' +
+      '<div><label class="lb" for="fm_e">Fine</label><input class="field" id="fm_e" data-k="fm_e" type="datetime-local" max="' + flocal(now) + '" value="' + esc(S.fx.me) + '"></div>' +
+      (S.fx.msg ? '<p class="muted" style="margin:0">' + esc(S.fx.msg) + "</p>" : "") +
+      '<button class="btn acc" data-k="fadd">Aggiungi</button></div></details></section>';
+    return h;
+  }
+
   function viewConsigli() {
     return '<section class="card"><h2>Note di inizio percorso</h2><ul class="tips">' + NOTE.map(function (t) { return "<li><span>" + t + "</span></li>"; }).join("") + "</ul></section>";
   }
@@ -532,9 +617,10 @@ label.lb { font-size: 0.8rem; color: var(--muted); display: block; margin-bottom
     try { caret = a && typeof a.selectionStart === "number" ? a.selectionStart : null; } catch (e) {}
     document.getElementById("tabs").innerHTML =
       '<button class="tab" role="tab" data-k="tab-oggi" aria-selected="' + (tab === "oggi") + '">Oggi</button>' +
+      '<button class="tab" role="tab" data-k="tab-digiuno" aria-selected="' + (tab === "digiuno") + '">Digiuno</button>' +
       '<button class="tab" role="tab" data-k="tab-consigli" aria-selected="' + (tab === "consigli") + '">Note</button>';
     document.getElementById("heroExtra").innerHTML = tab === "oggi" ? heroHtml(norm(days[sel])) : "";
-    document.getElementById("view").innerHTML = tab === "oggi" ? viewOggi() : viewConsigli();
+    document.getElementById("view").innerHTML = tab === "oggi" ? viewOggi() : tab === "digiuno" ? viewDigiuno() : viewConsigli();
     if (key) { var el = document.querySelector('[data-k="' + key + '"]'); if (el) { el.focus(); if (caret !== null && el.setSelectionRange) { try { el.setSelectionRange(caret, caret); } catch (e) {} } } }
   }
 
@@ -548,6 +634,26 @@ label.lb { font-size: 0.8rem; color: var(--muted); display: block; margin-bottom
     if (k === "next") { sel = addDays(sel, 1); S.open = null; S.pick = null; S.meal = null; return render(); }
     if (k === "today") { sel = today; S.open = null; S.pick = null; S.meal = null; return render(); }
     if (k.indexOf("day-") === 0) { sel = k.slice(4); S.open = null; S.pick = null; S.meal = null; return render(); }
+    if (k === "fstart") {
+      var nw = Date.now(), ms0 = S.fx.start2 ? new Date(S.fx.start2).getTime() : nw;
+      if (!isFinite(ms0) || ms0 > nw) ms0 = nw;
+      fast.active = { s: ms0, g: fast.goal }; S.fx.start2 = ""; persistFast(); return render();
+    }
+    if (k === "fend") {
+      var a2 = fast.active;
+      if (!a2) return;
+      fast.hist.unshift({ s: a2.s, e: Math.max(Date.now(), a2.s + 60000), g: a2.g }); fast.active = null; persistFast(); return render();
+    }
+    if (k.indexOf("fdel-") === 0) { fast.hist.splice(Number(k.slice(5)), 1); persistFast(); return render(); }
+    if (k === "fadd") {
+      var s1 = new Date(S.fx.ms).getTime(), e1 = new Date(S.fx.me).getTime();
+      if (!isFinite(s1) || !isFinite(e1)) S.fx.msg = "Inserisci inizio e fine.";
+      else if (e1 <= s1) S.fx.msg = "La fine deve essere dopo l'inizio.";
+      else if (e1 > Date.now() + 60000) S.fx.msg = "La fine non può essere nel futuro.";
+      else if (e1 - s1 > 96 * 3600000) S.fx.msg = "Massimo 96 ore.";
+      else { fast.hist.push({ s: s1, e: e1, g: fast.goal }); S.fx.ms = ""; S.fx.me = ""; S.fx.msg = "Digiuno aggiunto."; persistFast(); }
+      return render();
+    }
     if (k.indexOf("pick-") === 0) {
       var pp = k.split("-"), it = (S[pp[1]] || [])[Number(pp[2])];
       if (it && S.open !== null) S.pick = { it: it, g: 100, meal: S.open };
@@ -611,7 +717,23 @@ label.lb { font-size: 0.8rem; color: var(--muted); display: block; margin-bottom
   document.addEventListener("keydown", function (e) {
     if (e.key === "Enter" && e.target.id === "q") { e.preventDefault(); clearTimeout(qTimer); runSearch(); }
   });
-  document.addEventListener("change", function (e) { if (e.target.id === "mealsel" && S.pick) S.pick.meal = Number(e.target.value); });
+  document.addEventListener("change", function (e) {
+    var t = e.target, id = t.id;
+    if (id === "mealsel" && S.pick) S.pick.meal = Number(t.value);
+    else if (id === "fgoal") { var g = Number(t.value); fast.goal = g; if (fast.active) fast.active.g = g; persistFast(); render(); }
+    else if (id === "fstart") { var ms = new Date(t.value).getTime(); if (isFinite(ms) && ms <= Date.now() && fast.active) { fast.active.s = ms; persistFast(); } render(); }
+    else if (id === "fstart2") S.fx.start2 = t.value;
+    else if (id === "fm_s") S.fx.ms = t.value;
+    else if (id === "fm_e") S.fx.me = t.value;
+  });
+  setInterval(function () {
+    if (tab !== "digiuno" || !fast.active) return;
+    var a = fast.active, now = Date.now(), el = now - a.s;
+    var ck = document.getElementById("fastClock"), lf = document.getElementById("fastLeft"), arc = document.getElementById("fastArc");
+    if (ck) ck.textContent = fclock(el);
+    if (lf) lf.textContent = fleft(a, now);
+    if (arc) arc.setAttribute("stroke-dashoffset", (FC * (1 - Math.min(1, el / (a.g * 3600000)))).toFixed(1));
+  }, 1000);
   use("sample").then(function (x) { if (x) { S.hasAI = true; render(); } }).catch(function () {});
 
   render();
