@@ -42,16 +42,18 @@ module.exports = async function (req, res) {
       try { host = new URL(o.link).hostname.replace(/^www\./, ""); } catch (e) {}
       rows.push({ text: [o.title, o.snippet].join(" "), host: host });
     });
-    var items = [], seen = {};
+    var items = [], seen = {}, dbg = [];
     rows.forEach(function (row) {
       var v = parseText(row.text);
+      if (req.query && req.query.debug) dbg.push({ host: row.host, text: row.text.slice(0, 220), v: v, ok: v.per100 && plausible(v) });
       if (!v.per100 || !plausible(v)) return;
       var key2 = [v.k, v.p, v.c, v.f].join("|");
       if (seen[key2]) return;
       seen[key2] = 1;
       items.push({ n: (q + (row.host ? " (" + row.host + ")" : "")).slice(0, 80), k: v.k, p: v.p, c: v.c, f: v.f, tag: "Web" });
     });
-    res.setHeader("Cache-Control", "public, s-maxage=86400, stale-while-revalidate=604800");
+    if (req.query && req.query.debug) return res.status(200).json({ debug: dbg, keys: Object.keys(js) });
+    if (items.length) res.setHeader("Cache-Control", "public, s-maxage=86400, stale-while-revalidate=604800");
     return res.status(200).json({ items: items.slice(0, 6) });
   } catch (e) {
     return res.status(502).json({ error: "fetch" });
