@@ -356,9 +356,36 @@ details[open] summary { margin-bottom: 8px; }
     return '<button class="item" data-k="pick-' + src + "-" + i + '"><span class="t">' + esc(it.n) + '<span class="s">' + fmt(it.k) + " kcal · P " + r1(it.p) + " · C " + r1(it.c) + " · G " + r1(it.f) + ' per 100 g</span></span><span class="tag">' + (it.tag || tag) + "</span></button>";
   }
   function updateRes() { var el = document.getElementById("res"); if (el) el.innerHTML = resultsHtml(); }
+  /* Alimenti già mangiati: ricavati dallo storico dei giorni, valori per 100 g dell'ultima volta */
+  function myFoods() {
+    var map = {};
+    Object.keys(days).sort().forEach(function (d) {
+      norm(days[d]).entries.forEach(function (e) {
+        if (!(e.g > 0)) return;
+        var n = e.n.replace(/\s*\([\d.,]+ pz\)$/, "").trim(), key = n.toLowerCase();
+        if (!key) return;
+        var x = map[key] || (map[key] = { cnt: 0 });
+        x.cnt++; x.last = d; x.n = n; x.k = e.k / e.g * 100; x.p = e.p / e.g * 100; x.c = e.c / e.g * 100; x.f = e.f / e.g * 100; x.tag = "Miei";
+      });
+    });
+    return Object.keys(map).map(function (k) { return map[k]; });
+  }
+  function mySearch(q) {
+    var toks = q.toLowerCase().split(/\s+/).filter(Boolean);
+    return myFoods().filter(function (x) {
+      var n = x.n.toLowerCase();
+      return !toks.length || toks.every(function (t) { return n.indexOf(t) >= 0; });
+    }).sort(function (a, b) { return b.cnt - a.cnt || (a.last < b.last ? 1 : -1); }).slice(0, toks.length ? 5 : 8);
+  }
   function resultsHtml() {
     var h = "";
-    if (!S.q.trim()) return '<p class="muted">' + (S.hasAI ? "Scrivi un alimento: l'AI stima calorie e macro per 100 g." : "Scrivi un alimento per cercarlo online, ad esempio petto di pollo, pasta barilla o mela. I valori sono per 100 g.") + "</p>";
+    S.local = mySearch(S.q.trim());
+    if (!S.q.trim()) {
+      if (S.local.length) h += '<div class="muted">Usati di recente</div>';
+      S.local.forEach(function (it, i) { h += itemHtml(it, "local", i, "Miei"); });
+      return h + '<p class="muted">' + (S.hasAI ? "Scrivi un alimento: l'AI stima calorie e macro per 100 g." : "Scrivi un alimento per cercarlo online, ad esempio petto di pollo, pasta barilla o mela. I valori sono per 100 g.") + "</p>";
+    }
+    S.local.forEach(function (it, i) { h += itemHtml(it, "local", i, "Miei"); });
     S.ai.forEach(function (it, i) { h += itemHtml(it, "ai", i, "Stima AI"); });
     S.online.forEach(function (it, i) { h += itemHtml(it, "online", i, "Online"); });
     if (S.msg) h += '<p class="muted">' + esc(S.msg) + "</p>";
