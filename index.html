@@ -384,6 +384,23 @@ details[open] summary { margin-bottom: 8px; }
     S.pick = { it: it, g: 100, meal: S.open, mode: "g", n: 1, pw: it.sq || "", pwGuess: false };
     render();
   }
+  function eanOk(d) {
+    if ([8, 12, 13, 14].indexOf(d.length) < 0) return false;
+    var sum = 0;
+    for (var i = d.length - 2, w = 3; i >= 0; i--, w = 4 - w) sum += Number(d[i]) * w;
+    return (10 - sum % 10) % 10 === Number(d[d.length - 1]);
+  }
+  /* cerca nel testo letto un codice valido (13, 12, 8 cifre con cifra di controllo corretta) */
+  function codeFromText(t) {
+    var lines = String(t || "").split(/\n+/), all = String(t || "").replace(/\D/g, "");
+    var cands = lines.map(function (l) { return l.replace(/\D/g, ""); }).concat([all]);
+    for (var L of [13, 8, 12]) {
+      for (var c = 0; c < cands.length; c++) {
+        for (var i = 0; i + L <= cands[c].length; i++) { var d = cands[c].substr(i, L); if (eanOk(d)) return d; }
+      }
+    }
+    return "";
+  }
   var scanStop = null;
   function openScanner() {
     if (document.getElementById("scanov")) return;
@@ -408,7 +425,39 @@ details[open] summary { margin-bottom: 8px; }
       poly.setAttribute("points", f.cornerPoints.map(function (q) { return (q.x * sc + ox).toFixed(1) + "," + (q.y * sc + oy).toFixed(1); }).join(" "));
       poly.style.display = "";
     }
-    function close() { closed = true; clearInterval(timer); try { if (stream) stream.getTracks().forEach(function (t) { t.stop(); }); } catch (e) {} try { if (reader) reader.reset(); } catch (e) {} scanStop = null; ov.remove(); }
+    var ocrWorker = null, ocrTimer = null, ocrBusy = false;
+    async function startOcr() {
+      try {
+        await new Promise(function (ok, ko) {
+          if (window.Tesseract) return ok();
+          var sc = document.createElement("script"); sc.src = "https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js"; sc.onload = ok; sc.onerror = function () { ko(new Error("lib")); }; document.head.appendChild(sc);
+        });
+        if (closed) return;
+        ocrWorker = await window.Tesseract.createWorker("eng");
+        await ocrWorker.setParameters({ tessedit_char_whitelist: "0123456789 ", tessedit_pageseg_mode: "6" });
+        if (closed) { ocrWorker.terminate(); ocrWorker = null; return; }
+        var cv = document.createElement("canvas"), cx = cv.getContext("2d", { willReadFrequently: true });
+        ocrTimer = setInterval(async function () {
+          if (closed || busy || ocrBusy || video.readyState < 2 || !video.videoWidth) return;
+          ocrBusy = true;
+          try {
+            var box = ov.querySelector("#scw"), W = box.clientWidth, H = box.clientHeight, vw = video.videoWidth, vh = video.videoHeight, sc = Math.max(W / vw, H / vh), ox = (W - vw * sc) / 2, oy = (H - vh * sc) / 2;
+            var fx = W * 0.08, fw = W * 0.84, fh = H * 0.34, fy = H / 2 - fh / 2;
+            var sx = Math.max(0, (fx - ox) / sc), sy = Math.max(0, (fy - oy) / sc), sw = Math.min(vw - sx, fw / sc), sh = Math.min(vh - sy, fh / sc);
+            var k = Math.min(2, 1100 / sw);
+            cv.width = Math.round(sw * k); cv.height = Math.round(sh * k);
+            cx.filter = "grayscale(1) contrast(1.7)";
+            cx.drawImage(video, sx, sy, sw, sh, 0, 0, cv.width, cv.height);
+            var r = await ocrWorker.recognize(cv);
+            var txt = (r && r.data && r.data.text) || "";
+            var code = codeFromText(txt);
+            if (code && !busy && !closed) { ov.querySelector("#scc").value = code; msg.textContent = "Numeri letti: " + code; go(code); }
+          } catch (e) {}
+          ocrBusy = false;
+        }, 700);
+      } catch (e) { /* senza lettura dei numeri resta il lettore del codice a barre */ }
+    }
+    function close() { closed = true; clearInterval(timer); clearInterval(ocrTimer); try { if (ocrWorker) ocrWorker.terminate(); } catch (e) {} try { if (stream) stream.getTracks().forEach(function (t) { t.stop(); }); } catch (e) {} try { if (reader) reader.reset(); } catch (e) {} scanStop = null; ov.remove(); }
     scanStop = close;
     async function go(code) {
       code = String(code || "").replace(/\D/g, "");
@@ -432,7 +481,8 @@ details[open] summary { margin-bottom: 8px; }
           try { var tr = stream.getVideoTracks()[0], cp = tr.getCapabilities ? tr.getCapabilities() : {}; if (cp.focusMode && cp.focusMode.indexOf("continuous") >= 0) await tr.applyConstraints({ advanced: [{ focusMode: "continuous" }] }); } catch (e) {}
           if (closed) { stream.getTracks().forEach(function (t) { t.stop(); }); return; }
           video.srcObject = stream; await video.play().catch(function () {});
-          msg.textContent = "Punta la fotocamera sul codice.";
+          msg.textContent = "Punta la fotocamera sul codice o sui numeri sotto le barre.";
+          startOcr();
           timer = setInterval(async function () {
             if (busy || closed || video.readyState < 2) return;
             try {
@@ -448,7 +498,8 @@ details[open] summary { margin-bottom: 8px; }
           });
           if (closed) return;
           reader = new window.ZXing.BrowserMultiFormatReader();
-          msg.textContent = "Punta la fotocamera sul codice.";
+          msg.textContent = "Punta la fotocamera sul codice o sui numeri sotto le barre.";
+          setTimeout(startOcr, 1500);
           reader.decodeFromVideoDevice(null, video, function (r) { if (r && !busy) go(r.getText()); });
         }
       } catch (e) { if (!closed) msg.textContent = "Fotocamera non disponibile: scrivi il codice a barre qui sotto."; }
