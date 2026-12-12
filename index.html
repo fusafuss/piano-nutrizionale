@@ -355,6 +355,87 @@ details[open] summary { margin-bottom: 8px; }
   function itemHtml(it, src, i, tag) {
     return '<button class="item" data-k="pick-' + src + "-" + i + '"><span class="t">' + esc(it.n) + '<span class="s">' + fmt(it.k) + " kcal · P " + r1(it.p) + " · C " + r1(it.c) + " · G " + r1(it.f) + ' per 100 g</span></span><span class="tag">' + (it.tag || tag) + "</span></button>";
   }
+
+  /* Codice a barre: fotocamera (BarcodeDetector, oppure ZXing come ripiego) o codice scritto a mano, poi Open Food Facts */
+  function offItem(pr, code) {
+    var n = pr.nutriments || {}, k = Number(n["energy-kcal_100g"]);
+    if (!(k >= 0) || n["energy-kcal_100g"] === undefined || n["energy-kcal_100g"] === "") { var kj = Number(n["energy_100g"]); k = kj > 0 ? kj / 4.184 : NaN; }
+    var p = Number(n.proteins_100g), c = Number(n.carbohydrates_100g), f = Number(n.fat_100g);
+    if (!isFinite(k) || !isFinite(p) || !isFinite(c) || !isFinite(f)) return null;
+    var nm = String(pr.product_name_it || pr.product_name || "").trim(), br = String(pr.brands || "").split(",")[0].trim();
+    if (!nm && !br) nm = "Prodotto " + code;
+    return { n: (nm + (br && nm.toLowerCase().indexOf(br.toLowerCase()) < 0 ? " " + br : "")).slice(0, 80), k: Math.round(k), p: Math.round(p * 10) / 10, c: Math.round(c * 10) / 10, f: Math.round(f * 10) / 10, tag: "Barcode", sq: Number(pr.serving_quantity) || 0 };
+  }
+  async function lookupCode(code) {
+    var ctl = new AbortController(), tm = setTimeout(function () { ctl.abort(); }, 9000);
+    try {
+      var r = await fetch("https://world.openfoodfacts.org/api/v2/product/" + code + ".json?fields=product_name,product_name_it,brands,nutriments,serving_quantity", { signal: ctl.signal });
+      if (!r.ok) throw new Error("http " + r.status);
+      var j = await r.json();
+      if (!j || j.status !== 1 || !j.product) return { err: "Prodotto non trovato nel database. Prova a cercarlo per nome." };
+      var it = offItem(j.product, code);
+      return it ? { it: it } : { err: "Il prodotto non ha i valori nutrizionali. Cercalo per nome." };
+    } catch (e) { return { err: "Ricerca non riuscita. Controlla la connessione e riprova." }; }
+    finally { clearTimeout(tm); }
+  }
+  function useBarcodeItem(it) {
+    if (S.open === null) return;
+    S.q = ""; S.online = []; S.ai = []; S.msg = "";
+    S.pick = { it: it, g: 100, meal: S.open, mode: "g", n: 1, pw: it.sq || "", pwGuess: false };
+    render();
+  }
+  var scanStop = null;
+  function openScanner() {
+    if (document.getElementById("scanov")) return;
+    var ov = document.createElement("div"); ov.id = "scanov";
+    ov.style.cssText = "position:fixed;inset:0;z-index:50;background:#000;display:flex;flex-direction:column;gap:12px;color:#fff;padding:max(16px,env(safe-area-inset-top)) 16px max(16px,env(safe-area-inset-bottom))";
+    ov.innerHTML = '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><strong>Inquadra il codice a barre</strong><button class="btn" id="scx" type="button">Chiudi</button></div>' +
+      '<video id="scv" playsinline muted autoplay style="flex:1;min-height:0;width:100%;object-fit:cover;border-radius:16px;background:#111"></video>' +
+      '<div id="scm" style="color:#d8e4df;min-height:1.4em">Avvio fotocamera…</div>' +
+      '<div style="display:flex;gap:8px"><input class="field" id="scc" inputmode="numeric" autocomplete="off" placeholder="Oppure scrivi il codice" style="flex:1;min-width:0"><button class="btn acc" id="scg" type="button">Cerca</button></div>';
+    document.body.appendChild(ov);
+    var video = ov.querySelector("#scv"), msg = ov.querySelector("#scm"), busy = false, timer = null, stream = null, reader = null, closed = false;
+    function close() { closed = true; clearInterval(timer); try { if (stream) stream.getTracks().forEach(function (t) { t.stop(); }); } catch (e) {} try { if (reader) reader.reset(); } catch (e) {} scanStop = null; ov.remove(); }
+    scanStop = close;
+    async function go(code) {
+      code = String(code || "").replace(/\D/g, "");
+      if (busy) return;
+      if (code.length < 6 || code.length > 14) { msg.textContent = "Il codice deve avere da 6 a 14 cifre."; return; }
+      busy = true; msg.textContent = "Cerco " + code + "…";
+      var res = await lookupCode(code);
+      if (closed) return;
+      busy = false;
+      if (res.it) { close(); useBarcodeItem(res.it); } else msg.textContent = res.err;
+    }
+    ov.querySelector("#scx").addEventListener("click", close);
+    ov.querySelector("#scg").addEventListener("click", function () { go(ov.querySelector("#scc").value); });
+    ov.querySelector("#scc").addEventListener("keydown", function (e) { if (e.key === "Enter") go(e.target.value); });
+    (async function () {
+      try {
+        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) throw new Error("nocam");
+        if (window.BarcodeDetector) {
+          var det = new window.BarcodeDetector({ formats: ["ean_13", "ean_8", "upc_a", "upc_e"] });
+          stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: "environment" } }, audio: false });
+          if (closed) { stream.getTracks().forEach(function (t) { t.stop(); }); return; }
+          video.srcObject = stream; await video.play().catch(function () {});
+          msg.textContent = "Punta la fotocamera sul codice.";
+          timer = setInterval(async function () {
+            if (busy || closed || video.readyState < 2) return;
+            try { var f = await det.detect(video); if (f && f.length) go(f[0].rawValue); } catch (e) {}
+          }, 300);
+        } else {
+          await new Promise(function (ok, ko) {
+            if (window.ZXing) return ok();
+            var sc = document.createElement("script"); sc.src = "https://cdn.jsdelivr.net/npm/@zxing/library@0.21.3/umd/index.min.js"; sc.onload = ok; sc.onerror = function () { ko(new Error("lib")); }; document.head.appendChild(sc);
+          });
+          if (closed) return;
+          reader = new window.ZXing.BrowserMultiFormatReader();
+          msg.textContent = "Punta la fotocamera sul codice.";
+          reader.decodeFromVideoDevice(null, video, function (r) { if (r && !busy) go(r.getText()); });
+        }
+      } catch (e) { if (!closed) msg.textContent = "Fotocamera non disponibile: scrivi il codice a barre qui sotto."; }
+    })();
+  }
   function updateRes() { var el = document.getElementById("res"); if (el) el.innerHTML = resultsHtml(); }
   /* Alimenti già mangiati: ricavati dallo storico dei giorni, valori per 100 g dell'ultima volta */
   function myFoods() {
@@ -422,6 +503,7 @@ details[open] summary { margin-bottom: 8px; }
   function searchHtml() {
     return '<div><label class="lb" for="q">Cerca alimento</label>' +
       '<input class="field" id="q" data-k="q" type="search" autocomplete="off" placeholder="Es. petto di pollo, riso basmati" value="' + esc(S.q) + '"></div>' +
+      '<button class="btn" data-k="scan">Scansiona codice a barre</button>' +
       pickerHtml() + '<div class="res" id="res">' + resultsHtml() + "</div>";
   }
 
@@ -725,6 +807,7 @@ details[open] summary { margin-bottom: 8px; }
     }
     if (k === "close") { S.open = null; S.pick = null; S.q = ""; S.local = []; S.online = []; S.ai = []; S.msg = ""; return render(); }
     if (k === "cancel") { S.pick = null; return render(); }
+    if (k === "scan") return openScanner();
     if (k === "mode-g" || k === "mode-pz") { if (S.pick) { S.pick.mode = k === "mode-pz" ? "pz" : "g"; } return render(); }
     if (k === "add") {
       if (!S.pick) return;
