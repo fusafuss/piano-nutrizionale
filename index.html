@@ -158,8 +158,16 @@ label.lb { font-size: 0.8rem; color: var(--muted); display: block; margin-bottom
 .mrow { display: flex; align-items: center; gap: 6px; border-top: 1px solid var(--line); }
 .mrow:first-child { border-top: 0; }
 .mmain { flex: 1; min-width: 0; display: flex; align-items: center; gap: 14px; text-align: left; border: 0; background: transparent; padding: 14px 4px 14px 14px; min-height: 78px; }
-.ring2 { flex: none; width: 54px; height: 54px; border-radius: 50%; border: 5px solid var(--line); display: grid; place-items: center; }
-.ring2.done { border-color: var(--accent); }
+.ring2 { flex: none; position: relative; width: 54px; height: 54px; border-radius: 50%; background: conic-gradient(var(--accent) var(--p, 0%), var(--line) 0); display: grid; place-items: center; }
+.ring2::after { content: ""; position: absolute; inset: 5px; border-radius: 50%; background: var(--surface); }
+.ring2 .num { position: relative; z-index: 1; }
+.ring2.over { background: var(--warn); }
+.dbar { display: flex; height: 12px; border-radius: 8px; overflow: hidden; background: var(--line); }
+.dbar i { display: block; height: 100%; }
+.drow { display: flex; align-items: center; gap: 8px; }
+.drow .dot { flex: none; width: 12px; height: 12px; border-radius: 50%; }
+.drow .dn { flex: 1; min-width: 0; }
+.drow .dp { min-width: 3.2ch; text-align: center; font-variant-numeric: tabular-nums; }
 .mtxt { min-width: 0; flex: 1; display: flex; flex-direction: column; gap: 2px; }
 .mtxt b { font-family: var(--font-display); font-size: 1.05rem; font-weight: 600; }
 .mtxt .k { color: var(--muted); font-size: 0.9rem; font-variant-numeric: tabular-nums; }
@@ -194,7 +202,10 @@ details[open] summary { margin-bottom: 8px; }
 (function () {
   var GOAL = 3000, STEP = 250;
   var MEALS = ["Colazione", "Spuntino mattina", "Pranzo", "Merenda", "Cena"];
-  var KEY = "piano-nutrizionale-v1";
+  var KEY = "piano-nutrizionale-v1", SKEY = "piano-nutrizionale-split-v1", SPLIT0 = [25, 10, 30, 10, 25];
+  var split = SPLIT0.slice();
+  try { var sp0 = JSON.parse(localStorage.getItem(SKEY) || "null"); if (Array.isArray(sp0) && sp0.length === 5 && sp0.every(function (x) { return x >= 0 && x <= 100; }) && sp0.reduce(function (a, b) { return a + b; }, 0) === 100) split = sp0.map(Number); } catch (e) {}
+  function mealTarget(i) { return Math.round(1450 * split[i] / 100); }
   var TARGET = { k: 1450, c: 150, p: 100, f: 50 };
   var DOW = ["L", "M", "M", "G", "V", "S", "D"];
 
@@ -484,7 +495,7 @@ details[open] summary { margin-bottom: 8px; }
     r.entries.forEach(function (e, ix) { if (e.m === i) { es.push([e, ix]); mt.k += e.k; mt.p += e.p; mt.c += e.c; mt.f += e.f; } });
     var h = '<div class="daynav"><button class="iconbtn" data-k="back" aria-label="Torna ai pasti">‹</button><div class="title">' + MEALS[i] + '</div><span style="width:44px"></span></div>';
     h += '<section class="card m' + i + '"><div class="row"><span class="muted">' + longDate(sel) + '</span></div>' +
-      '<div class="kcal"><span class="big">' + fmt(mt.k) + '</span><span class="muted">kcal</span></div>' +
+      '<div class="kcal"><span class="big">' + fmt(mt.k) + '</span><span class="muted">/ ' + fmt(mealTarget(i)) + ' kcal consigliate</span></div>' +
       '<div class="muted">Carboidrati ' + r1(mt.c) + ' g · Proteine ' + r1(mt.p) + ' g · Grassi ' + r1(mt.f) + ' g</div>' +
       (i === 4 ? '<div class="muted">Ultimo pasto: usalo per far quadrare i nutrienti.</div>' : "") +
       (S.open === i ? searchHtml() + '<div class="btns"><button class="btn" data-k="close">Chiudi ricerca</button></div>'
@@ -502,6 +513,18 @@ details[open] summary { margin-bottom: 8px; }
     return h + "</section>";
   }
 
+  function distribCard() {
+    var sum = split.reduce(function (a, b) { return a + b; }, 0), cols = ["#f59e0b", "#84cc16", "#0ea5a4", "#a78bfa", "#fb7185"];
+    var h = '<section class="card"><details' + (S.dopen ? ' open' : '') + '><summary>Distribuzione calorie</summary><div class="stack" style="gap:12px">' +
+      '<div class="dbar" aria-hidden="true">' + split.map(function (x, i) { return '<i style="width:' + x + '%;background:' + cols[i] + '"></i>'; }).join("") + '</div>';
+    MEALS.forEach(function (m, i) {
+      h += '<div class="drow"><span class="dot" style="background:' + cols[i] + '"></span><span class="dn">' + m + '<span class="muted"> · ' + fmt(mealTarget(i)) + ' kcal</span></span>' +
+        '<button class="x" data-k="sp-' + i + '-m" aria-label="Meno ' + m + '">−</button><b class="dp">' + split[i] + '%</b><button class="x" data-k="sp-' + i + '-p" aria-label="Più ' + m + '">+</button></div>';
+    });
+    h += '<div class="muted">' + (sum === 100 ? "Totale 100% di " + fmt(TARGET.k) + " kcal." : "Il totale è " + sum + "%: deve fare 100% per essere salvato.") + '</div>' +
+      '<div class="btns"><button class="btn" data-k="sp-reset">Ripristina</button></div></div></details></section>';
+    return h;
+  }
   function viewOggi() {
     if (S.meal !== null) return viewMeal(S.meal);
     var r = norm(days[sel]);
@@ -523,11 +546,12 @@ details[open] summary { margin-bottom: 8px; }
     MEALS.forEach(function (m, i) {
       var names = [], mk = 0;
       r.entries.forEach(function (e) { if (e.m === i) { names.push(e.n); mk += e.k; } });
-      h += '<div class="mrow m' + i + '"><button class="mmain" data-k="go-' + i + '" aria-label="' + m + ', apri il pasto"><span class="ring2' + (r.meals[i] ? " done" : "") + '"><span class="num">' + (i + 1) + '</span></span>' +
-        '<span class="mtxt"><b>' + m + ' ›</b><span class="k">' + fmt(mk) + ' kcal</span>' + (names.length ? '<span class="f">' + esc(names.join(", ")) + "</span>" : "") + '</span></button>' +
+      h += '<div class="mrow m' + i + '"><button class="mmain" data-k="go-' + i + '" aria-label="' + m + ', apri il pasto"><span class="ring2' + (mk > mealTarget(i) ? " over" : "") + '" style="--p:' + Math.min(100, mealTarget(i) ? Math.round(mk / mealTarget(i) * 100) : 0) + '%"><span class="num">' + (i + 1) + '</span></span>' +
+        '<span class="mtxt"><b>' + m + ' ›</b><span class="k">' + fmt(mk) + ' / ' + fmt(mealTarget(i)) + ' kcal</span>' + (names.length ? '<span class="f">' + esc(names.join(", ")) + "</span>" : "") + '</span></button>' +
         '<button class="plus" data-k="plus-' + i + '" aria-label="Aggiungi alimento a ' + m.toLowerCase() + '">+</button></div>';
     });
     h += "</section>";
+    h += distribCard();
 
     h += '<section class="card"><div class="row"><h2>Acqua</h2><span class="muted">obiettivo ' + fmtL(GOAL) + ' L</span></div>' +
       '<div class="big">' + fmtL(r.water) + ' <small>/ ' + fmtL(GOAL) + ' L</small></div>' +
@@ -766,6 +790,13 @@ details[open] summary { margin-bottom: 8px; }
     }
     if (k === "close") { S.open = null; S.pick = null; S.q = ""; S.local = []; S.online = []; S.ai = []; S.msg = ""; return render(); }
     if (k === "cancel") { S.pick = null; return render(); }
+    if (k === "sp-reset") { split = SPLIT0.slice(); try { localStorage.setItem(SKEY, JSON.stringify(split)); } catch (e) {} return render(); }
+    if (k.indexOf("sp-") === 0) {
+      var sq = k.split("-"), si = Number(sq[1]);
+      split[si] = Math.max(0, Math.min(100, split[si] + (sq[2] === "p" ? 5 : -5)));
+      if (split.reduce(function (a, b) { return a + b; }, 0) === 100) { try { localStorage.setItem(SKEY, JSON.stringify(split)); } catch (e) {} }
+      S.dopen = true; return render();
+    }
     if (k.indexOf("por-") === 0 && S.pick) {
       var ch = portionChips(S.pick.it, S.pick.sq || 0)[Number(k.slice(4))];
       if (ch) { S.pick.mode = "pz"; S.pick.n = ch.n; S.pick.pw = ch.pw; S.pick.pwGuess = false; S.pick.unit = ch.n === 1 ? ch.us : ch.up; }
@@ -812,6 +843,7 @@ details[open] summary { margin-bottom: 8px; }
   document.addEventListener("keydown", function (e) {
     if (e.key === "Enter" && e.target.id === "q") { e.preventDefault(); clearTimeout(qTimer); runSearch(); }
   });
+  document.addEventListener("toggle", function (e) { if (e.target && e.target.tagName === "DETAILS") S.dopen = e.target.open; }, true);
   document.addEventListener("change", function (e) {
     var t = e.target, id = t.id;
     if (id === "mealsel" && S.pick) S.pick.meal = Number(t.value);
