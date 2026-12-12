@@ -389,12 +389,25 @@ details[open] summary { margin-bottom: 8px; }
     if (document.getElementById("scanov")) return;
     var ov = document.createElement("div"); ov.id = "scanov";
     ov.style.cssText = "position:fixed;inset:0;z-index:50;background:#000;display:flex;flex-direction:column;gap:12px;color:#fff;padding:max(16px,env(safe-area-inset-top)) 16px max(16px,env(safe-area-inset-bottom))";
-    ov.innerHTML = '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><strong>Inquadra il codice a barre</strong><button class="btn" id="scx" type="button">Chiudi</button></div>' +
-      '<video id="scv" playsinline muted autoplay style="flex:1;min-height:0;width:100%;object-fit:cover;border-radius:16px;background:#111"></video>' +
+    ov.innerHTML = '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><strong>Inquadra il codice a barre</strong><button class="btn" id="scx" type="button" style="width:auto;background:#fff;color:#14231d;border-color:#fff">Chiudi</button></div>' +
+      '<div id="scw" style="position:relative;flex:1;min-height:0;border-radius:16px;overflow:hidden;background:#111">' +
+      '<video id="scv" playsinline muted autoplay style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover"></video>' +
+      '<div style="position:absolute;left:8%;right:8%;top:50%;height:34%;transform:translateY(-50%);pointer-events:none;border-radius:14px;box-shadow:0 0 0 100vmax rgba(0,0,0,.45)">' +
+      '<i style="position:absolute;left:0;top:0;width:28px;height:28px;border:4px solid #fff;border-right:0;border-bottom:0;border-radius:14px 0 0 0"></i><i style="position:absolute;right:0;top:0;width:28px;height:28px;border:4px solid #fff;border-left:0;border-bottom:0;border-radius:0 14px 0 0"></i>' +
+      '<i style="position:absolute;left:0;bottom:0;width:28px;height:28px;border:4px solid #fff;border-right:0;border-top:0;border-radius:0 0 0 14px"></i><i style="position:absolute;right:0;bottom:0;width:28px;height:28px;border:4px solid #fff;border-left:0;border-top:0;border-radius:0 0 14px 0"></i>' +
+      '<i style="position:absolute;left:6%;right:6%;top:50%;height:2px;background:#ef4444;box-shadow:0 0 8px #ef4444"></i></div>' +
+      '<svg id="scs" style="position:absolute;inset:0;width:100%;height:100%;pointer-events:none"><polygon id="scp" points="" fill="rgba(34,197,94,.25)" stroke="#22c55e" stroke-width="4" stroke-linejoin="round" style="display:none"/></svg></div>' +
       '<div id="scm" style="color:#d8e4df;min-height:1.4em">Avvio fotocamera…</div>' +
       '<div style="display:flex;gap:8px"><input class="field" id="scc" inputmode="numeric" autocomplete="off" placeholder="Oppure scrivi il codice" style="flex:1;min-width:0"><button class="btn acc" id="scg" type="button">Cerca</button></div>';
     document.body.appendChild(ov);
     var video = ov.querySelector("#scv"), msg = ov.querySelector("#scm"), busy = false, timer = null, stream = null, reader = null, closed = false;
+    function mark(f) {
+      var poly = ov.querySelector("#scp"), box = ov.querySelector("#scw");
+      if (!poly || !f || !f.cornerPoints || !video.videoWidth) return;
+      var W = box.clientWidth, H = box.clientHeight, vw = video.videoWidth, vh = video.videoHeight, sc = Math.max(W / vw, H / vh), ox = (W - vw * sc) / 2, oy = (H - vh * sc) / 2;
+      poly.setAttribute("points", f.cornerPoints.map(function (q) { return (q.x * sc + ox).toFixed(1) + "," + (q.y * sc + oy).toFixed(1); }).join(" "));
+      poly.style.display = "";
+    }
     function close() { closed = true; clearInterval(timer); try { if (stream) stream.getTracks().forEach(function (t) { t.stop(); }); } catch (e) {} try { if (reader) reader.reset(); } catch (e) {} scanStop = null; ov.remove(); }
     scanStop = close;
     async function go(code) {
@@ -415,14 +428,19 @@ details[open] summary { margin-bottom: 8px; }
         if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) throw new Error("nocam");
         if (window.BarcodeDetector) {
           var det = new window.BarcodeDetector({ formats: ["ean_13", "ean_8", "upc_a", "upc_e"] });
-          stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: "environment" } }, audio: false });
+          stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: "environment" }, width: { ideal: 1920 }, height: { ideal: 1080 } }, audio: false });
+          try { var tr = stream.getVideoTracks()[0], cp = tr.getCapabilities ? tr.getCapabilities() : {}; if (cp.focusMode && cp.focusMode.indexOf("continuous") >= 0) await tr.applyConstraints({ advanced: [{ focusMode: "continuous" }] }); } catch (e) {}
           if (closed) { stream.getTracks().forEach(function (t) { t.stop(); }); return; }
           video.srcObject = stream; await video.play().catch(function () {});
           msg.textContent = "Punta la fotocamera sul codice.";
           timer = setInterval(async function () {
             if (busy || closed || video.readyState < 2) return;
-            try { var f = await det.detect(video); if (f && f.length) go(f[0].rawValue); } catch (e) {}
-          }, 300);
+            try {
+              var f = await det.detect(video);
+              if (f && f.length) { mark(f[0]); msg.textContent = "Codice " + f[0].rawValue + " trovato"; go(f[0].rawValue); }
+              else { var pl = ov.querySelector("#scp"); if (pl) pl.style.display = "none"; }
+            } catch (e) {}
+          }, 150);
         } else {
           await new Promise(function (ok, ko) {
             if (window.ZXing) return ok();
