@@ -117,6 +117,11 @@ button:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
 .mbar.over > i { background: var(--warn); }
 .macro { display: flex; flex-direction: column; gap: 4px; }
 .macro .row { flex-wrap: nowrap; }
+.chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.chip { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); border-radius: 12px; padding: 8px 12px; font: inherit; cursor: pointer; text-align: left; min-height: 44px; }
+.chip span { font-size: 0.78rem; color: var(--muted); }
+.chip[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+.chip[aria-pressed="true"] span { color: var(--accent-ink); opacity: .9; }
 .field { width: 100%; border: 1px solid var(--line); background: var(--bg); color: var(--ink); border-radius: 10px; padding: 11px 12px; font: inherit; min-height: 46px; }
 .field:focus-visible { outline: 3px solid var(--accent); outline-offset: 1px; }
 label.lb { font-size: 0.8rem; color: var(--muted); display: block; margin-bottom: 4px; }
@@ -352,159 +357,16 @@ details[open] summary { margin-bottom: 8px; }
     var w = Math.min(100, Math.round(v / t * 100));
     return '<div class="macro"><div class="row"><span>' + label + '</span><span class="muted">' + fmt(v) + " / " + t + ' g</span></div><div class="mbar' + (v > t ? " over" : "") + '"><i style="width:' + w + '%"></i></div></div>';
   }
+  function portionLine(it) {
+    var x = portionOf(it.n);
+    if (!x) return "";
+    var c = x[4][0], g = c * x[3];
+    return '<br>' + c + " " + (c === 1 ? x[1] : x[2]) + " (" + fmt(g) + " g): " + fmt(it.k * g / 100) + " kcal";
+  }
   function itemHtml(it, src, i, tag) {
-    return '<button class="item" data-k="pick-' + src + "-" + i + '"><span class="t">' + esc(it.n) + '<span class="s">' + fmt(it.k) + " kcal · P " + r1(it.p) + " · C " + r1(it.c) + " · G " + r1(it.f) + ' per 100 g</span></span><span class="tag">' + (it.tag || tag) + "</span></button>";
+    return '<button class="item" data-k="pick-' + src + "-" + i + '"><span class="t">' + esc(it.n) + '<span class="s">' + fmt(it.k) + " kcal · P " + r1(it.p) + " · C " + r1(it.c) + " · G " + r1(it.f) + ' per 100 g' + portionLine(it) + '</span></span><span class="tag">' + (it.tag || tag) + "</span></button>";
   }
 
-  /* Codice a barre: fotocamera (BarcodeDetector, oppure ZXing come ripiego) o codice scritto a mano, poi Open Food Facts */
-  function offItem(pr, code) {
-    var n = pr.nutriments || {}, k = Number(n["energy-kcal_100g"]);
-    if (!(k >= 0) || n["energy-kcal_100g"] === undefined || n["energy-kcal_100g"] === "") { var kj = Number(n["energy_100g"]); k = kj > 0 ? kj / 4.184 : NaN; }
-    var p = Number(n.proteins_100g), c = Number(n.carbohydrates_100g), f = Number(n.fat_100g);
-    if (!isFinite(k) || !isFinite(p) || !isFinite(c) || !isFinite(f)) return null;
-    var nm = String(pr.product_name_it || pr.product_name || "").trim(), br = String(pr.brands || "").split(",")[0].trim();
-    if (!nm && !br) nm = "Prodotto " + code;
-    return { n: (nm + (br && nm.toLowerCase().indexOf(br.toLowerCase()) < 0 ? " " + br : "")).slice(0, 80), k: Math.round(k), p: Math.round(p * 10) / 10, c: Math.round(c * 10) / 10, f: Math.round(f * 10) / 10, tag: "Barcode", sq: Number(pr.serving_quantity) || 0 };
-  }
-  async function lookupCode(code) {
-    var ctl = new AbortController(), tm = setTimeout(function () { ctl.abort(); }, 9000);
-    try {
-      var r = await fetch("https://world.openfoodfacts.org/api/v2/product/" + code + ".json?fields=product_name,product_name_it,brands,nutriments,serving_quantity", { signal: ctl.signal });
-      if (!r.ok) throw new Error("http " + r.status);
-      var j = await r.json();
-      if (!j || j.status !== 1 || !j.product) return { err: "Prodotto non trovato nel database. Prova a cercarlo per nome." };
-      var it = offItem(j.product, code);
-      return it ? { it: it } : { err: "Il prodotto non ha i valori nutrizionali. Cercalo per nome." };
-    } catch (e) { return { err: "Ricerca non riuscita. Controlla la connessione e riprova." }; }
-    finally { clearTimeout(tm); }
-  }
-  function useBarcodeItem(it) {
-    if (S.open === null) return;
-    S.q = ""; S.online = []; S.ai = []; S.msg = "";
-    S.pick = { it: it, g: 100, meal: S.open, mode: "g", n: 1, pw: it.sq || "", pwGuess: false };
-    render();
-  }
-  function eanOk(d) {
-    if ([8, 12, 13, 14].indexOf(d.length) < 0) return false;
-    var sum = 0;
-    for (var i = d.length - 2, w = 3; i >= 0; i--, w = 4 - w) sum += Number(d[i]) * w;
-    return (10 - sum % 10) % 10 === Number(d[d.length - 1]);
-  }
-  /* cerca nel testo letto un codice valido (13, 12, 8 cifre con cifra di controllo corretta) */
-  function codeFromText(t) {
-    var lines = String(t || "").split(/\n+/), all = String(t || "").replace(/\D/g, "");
-    var cands = lines.map(function (l) { return l.replace(/\D/g, ""); }).concat([all]);
-    for (var L of [13, 8, 12]) {
-      for (var c = 0; c < cands.length; c++) {
-        for (var i = 0; i + L <= cands[c].length; i++) { var d = cands[c].substr(i, L); if (eanOk(d)) return d; }
-      }
-    }
-    return "";
-  }
-  var scanStop = null;
-  function openScanner() {
-    if (document.getElementById("scanov")) return;
-    var ov = document.createElement("div"); ov.id = "scanov";
-    ov.style.cssText = "position:fixed;inset:0;z-index:50;background:#000;display:flex;flex-direction:column;gap:12px;color:#fff;padding:max(16px,env(safe-area-inset-top)) 16px max(16px,env(safe-area-inset-bottom))";
-    ov.innerHTML = '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><strong>Inquadra il codice a barre</strong><button class="btn" id="scx" type="button" style="width:auto;background:#fff;color:#14231d;border-color:#fff">Chiudi</button></div>' +
-      '<div id="scw" style="position:relative;flex:1;min-height:0;border-radius:16px;overflow:hidden;background:#111">' +
-      '<video id="scv" playsinline muted autoplay style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover"></video>' +
-      '<div style="position:absolute;left:8%;right:8%;top:50%;height:34%;transform:translateY(-50%);pointer-events:none;border-radius:14px;box-shadow:0 0 0 100vmax rgba(0,0,0,.45)">' +
-      '<i style="position:absolute;left:0;top:0;width:28px;height:28px;border:4px solid #fff;border-right:0;border-bottom:0;border-radius:14px 0 0 0"></i><i style="position:absolute;right:0;top:0;width:28px;height:28px;border:4px solid #fff;border-left:0;border-bottom:0;border-radius:0 14px 0 0"></i>' +
-      '<i style="position:absolute;left:0;bottom:0;width:28px;height:28px;border:4px solid #fff;border-right:0;border-top:0;border-radius:0 0 0 14px"></i><i style="position:absolute;right:0;bottom:0;width:28px;height:28px;border:4px solid #fff;border-left:0;border-top:0;border-radius:0 0 14px 0"></i>' +
-      '<i style="position:absolute;left:6%;right:6%;top:50%;height:2px;background:#ef4444;box-shadow:0 0 8px #ef4444"></i></div>' +
-      '<svg id="scs" style="position:absolute;inset:0;width:100%;height:100%;pointer-events:none"><polygon id="scp" points="" fill="rgba(34,197,94,.25)" stroke="#22c55e" stroke-width="4" stroke-linejoin="round" style="display:none"/></svg></div>' +
-      '<div id="scm" style="color:#d8e4df;min-height:1.4em">Avvio fotocamera…</div>' +
-      '<div style="display:flex;gap:8px"><input class="field" id="scc" inputmode="numeric" autocomplete="off" placeholder="Oppure scrivi il codice" style="flex:1;min-width:0"><button class="btn acc" id="scg" type="button">Cerca</button></div>';
-    document.body.appendChild(ov);
-    var video = ov.querySelector("#scv"), msg = ov.querySelector("#scm"), busy = false, timer = null, stream = null, reader = null, closed = false;
-    function mark(f) {
-      var poly = ov.querySelector("#scp"), box = ov.querySelector("#scw");
-      if (!poly || !f || !f.cornerPoints || !video.videoWidth) return;
-      var W = box.clientWidth, H = box.clientHeight, vw = video.videoWidth, vh = video.videoHeight, sc = Math.max(W / vw, H / vh), ox = (W - vw * sc) / 2, oy = (H - vh * sc) / 2;
-      poly.setAttribute("points", f.cornerPoints.map(function (q) { return (q.x * sc + ox).toFixed(1) + "," + (q.y * sc + oy).toFixed(1); }).join(" "));
-      poly.style.display = "";
-    }
-    var ocrWorker = null, ocrTimer = null, ocrBusy = false;
-    async function startOcr() {
-      try {
-        await new Promise(function (ok, ko) {
-          if (window.Tesseract) return ok();
-          var sc = document.createElement("script"); sc.src = "https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js"; sc.onload = ok; sc.onerror = function () { ko(new Error("lib")); }; document.head.appendChild(sc);
-        });
-        if (closed) return;
-        ocrWorker = await window.Tesseract.createWorker("eng");
-        await ocrWorker.setParameters({ tessedit_char_whitelist: "0123456789 ", tessedit_pageseg_mode: "6" });
-        if (closed) { ocrWorker.terminate(); ocrWorker = null; return; }
-        var cv = document.createElement("canvas"), cx = cv.getContext("2d", { willReadFrequently: true });
-        ocrTimer = setInterval(async function () {
-          if (closed || busy || ocrBusy || video.readyState < 2 || !video.videoWidth) return;
-          ocrBusy = true;
-          try {
-            var box = ov.querySelector("#scw"), W = box.clientWidth, H = box.clientHeight, vw = video.videoWidth, vh = video.videoHeight, sc = Math.max(W / vw, H / vh), ox = (W - vw * sc) / 2, oy = (H - vh * sc) / 2;
-            var fx = W * 0.08, fw = W * 0.84, fh = H * 0.34, fy = H / 2 - fh / 2;
-            var sx = Math.max(0, (fx - ox) / sc), sy = Math.max(0, (fy - oy) / sc), sw = Math.min(vw - sx, fw / sc), sh = Math.min(vh - sy, fh / sc);
-            var k = Math.min(2, 1100 / sw);
-            cv.width = Math.round(sw * k); cv.height = Math.round(sh * k);
-            cx.filter = "grayscale(1) contrast(1.7)";
-            cx.drawImage(video, sx, sy, sw, sh, 0, 0, cv.width, cv.height);
-            var r = await ocrWorker.recognize(cv);
-            var txt = (r && r.data && r.data.text) || "";
-            var code = codeFromText(txt);
-            if (code && !busy && !closed) { ov.querySelector("#scc").value = code; msg.textContent = "Numeri letti: " + code; go(code); }
-          } catch (e) {}
-          ocrBusy = false;
-        }, 700);
-      } catch (e) { /* senza lettura dei numeri resta il lettore del codice a barre */ }
-    }
-    function close() { closed = true; clearInterval(timer); clearInterval(ocrTimer); try { if (ocrWorker) ocrWorker.terminate(); } catch (e) {} try { if (stream) stream.getTracks().forEach(function (t) { t.stop(); }); } catch (e) {} try { if (reader) reader.reset(); } catch (e) {} scanStop = null; ov.remove(); }
-    scanStop = close;
-    async function go(code) {
-      code = String(code || "").replace(/\D/g, "");
-      if (busy) return;
-      if (code.length < 6 || code.length > 14) { msg.textContent = "Il codice deve avere da 6 a 14 cifre."; return; }
-      busy = true; msg.textContent = "Cerco " + code + "…";
-      var res = await lookupCode(code);
-      if (closed) return;
-      busy = false;
-      if (res.it) { close(); useBarcodeItem(res.it); } else msg.textContent = res.err;
-    }
-    ov.querySelector("#scx").addEventListener("click", close);
-    ov.querySelector("#scg").addEventListener("click", function () { go(ov.querySelector("#scc").value); });
-    ov.querySelector("#scc").addEventListener("keydown", function (e) { if (e.key === "Enter") go(e.target.value); });
-    (async function () {
-      try {
-        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) throw new Error("nocam");
-        if (window.BarcodeDetector) {
-          var det = new window.BarcodeDetector({ formats: ["ean_13", "ean_8", "upc_a", "upc_e"] });
-          stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: "environment" }, width: { ideal: 1920 }, height: { ideal: 1080 } }, audio: false });
-          try { var tr = stream.getVideoTracks()[0], cp = tr.getCapabilities ? tr.getCapabilities() : {}; if (cp.focusMode && cp.focusMode.indexOf("continuous") >= 0) await tr.applyConstraints({ advanced: [{ focusMode: "continuous" }] }); } catch (e) {}
-          if (closed) { stream.getTracks().forEach(function (t) { t.stop(); }); return; }
-          video.srcObject = stream; await video.play().catch(function () {});
-          msg.textContent = "Punta la fotocamera sul codice o sui numeri sotto le barre.";
-          startOcr();
-          timer = setInterval(async function () {
-            if (busy || closed || video.readyState < 2) return;
-            try {
-              var f = await det.detect(video);
-              if (f && f.length) { mark(f[0]); msg.textContent = "Codice " + f[0].rawValue + " trovato"; go(f[0].rawValue); }
-              else { var pl = ov.querySelector("#scp"); if (pl) pl.style.display = "none"; }
-            } catch (e) {}
-          }, 150);
-        } else {
-          await new Promise(function (ok, ko) {
-            if (window.ZXing) return ok();
-            var sc = document.createElement("script"); sc.src = "https://cdn.jsdelivr.net/npm/@zxing/library@0.21.3/umd/index.min.js"; sc.onload = ok; sc.onerror = function () { ko(new Error("lib")); }; document.head.appendChild(sc);
-          });
-          if (closed) return;
-          reader = new window.ZXing.BrowserMultiFormatReader();
-          msg.textContent = "Punta la fotocamera sul codice o sui numeri sotto le barre.";
-          setTimeout(startOcr, 1500);
-          reader.decodeFromVideoDevice(null, video, function (r) { if (r && !busy) go(r.getText()); });
-        }
-      } catch (e) { if (!closed) msg.textContent = "Fotocamera non disponibile: scrivi il codice a barre qui sotto."; }
-    })();
-  }
   function updateRes() { var el = document.getElementById("res"); if (el) el.innerHTML = resultsHtml(); }
   /* Alimenti già mangiati: ricavati dallo storico dei giorni, valori per 100 g dell'ultima volta */
   function myFoods() {
@@ -512,7 +374,7 @@ details[open] summary { margin-bottom: 8px; }
     Object.keys(days).sort().forEach(function (d) {
       norm(days[d]).entries.forEach(function (e) {
         if (!(e.g > 0)) return;
-        var n = e.n.replace(/\s*\([\d.,]+ pz\)$/, "").trim(), key = n.toLowerCase();
+        var n = e.n.replace(/\s*\([\d.,]+ [^)]*\)$/, "").trim(), key = n.toLowerCase();
         if (!key) return;
         var x = map[key] || (map[key] = { cnt: 0 });
         x.cnt++; x.last = d; x.n = n; x.k = e.k / e.g * 100; x.p = e.p / e.g * 100; x.c = e.c / e.g * 100; x.f = e.f / e.g * 100; x.tag = "Miei";
@@ -542,14 +404,35 @@ details[open] summary { margin-bottom: 8px; }
     if (!S.busy) h += '<div class="btns">' + (S.hasAI ? '<button class="btn" data-k="ai">Stima di nuovo</button>' : '<button class="btn" data-k="online">Cerca di nuovo</button>') + "</div>";
     return h;
   }
-  var PIECES = [
-    [/biscott|frollin|cookie|gallett|oreo|pavesin/, 8], [/cracker|grissin|fetta biscottat/, 6], [/uovo|uova/, 60], [/banana/, 120], [/mela\b|mele\b/, 180], [/pera\b|pere\b/, 180],
-    [/arancia|arance/, 200], [/mandarin|clementin/, 70], [/kiwi/, 75], [/pesca\b|pesche/, 150], [/albicocc/, 40], [/prugn/, 50], [/fragol/, 15], [/ciliegi/, 8], [/datter/, 8], [/fico\b|fichi/, 50],
-    [/fetta di pane|pane in cassetta|pancarr|toast/, 30], [/pane\b/, 30], [/cornett|brioche/, 50], [/muffin/, 80], [/merendin|girella|plumcake|tortino/, 35], [/cioccolat.*quadrett|quadrett/, 10], [/cioccolatin|baci perugina|bonbon/, 12],
-    [/noce\b|noci\b/, 4], [/mandorl/, 1.2], [/nocciol/, 1.2], [/anacard/, 1.5], [/oliv/, 4], [/pomodorin/, 15], [/pomodor/, 120], [/carota|carote/, 80], [/zucchin/, 200], [/patata|patate/, 150],
-    [/mozzarell/, 125], [/fetta di prosciutto|prosciutto/, 20], [/fetta/, 30], [/yogurt/, 125], [/gamber/, 15], [/polpett/, 25], [/nugget/, 20], [/caramell|caramella/, 5], [/gelato/, 60]
+  /* Porzioni abituali: [regex, unità singolare, plurale, grammi per unità, quantità proposte] */
+  var PORTIONS = [
+    [/fett[ae] biscottat/, "fetta", "fette", 9, [1, 2, 4]], [/biscott|frollin|cookie|gallett.*(mais|cereal)|pavesin/, "biscotto", "biscotti", 8, [1, 2, 4]],
+    [/gallett|riso soffiato/, "galletta", "gallette", 7, [2, 4]], [/wasa|crispbread/, "fetta", "fette", 10, [1, 2, 3]], [/cracker/, "cracker", "cracker", 6, [4, 6]], [/grissin/, "grissino", "grissini", 5, [2, 4]],
+    [/uovo|uova/, "uovo", "uova", 60, [1, 2, 3]], [/albume/, "uovo", "uova", 35, [2, 3, 4]],
+    [/banana/, "banana", "banane", 120, [1]], [/mela\b|mele\b/, "mela", "mele", 180, [1]], [/pera\b|pere\b/, "pera", "pere", 180, [1]], [/arancia|arance/, "arancia", "arance", 200, [1]],
+    [/mandarin|clementin/, "frutto", "frutti", 70, [1, 2]], [/kiwi/, "kiwi", "kiwi", 75, [1, 2]], [/pesca\b|pesche/, "pesca", "pesche", 150, [1]], [/albicocc/, "frutto", "frutti", 40, [2, 3]],
+    [/prugn/, "prugna", "prugne", 50, [2, 3]], [/fragol/, "fragola", "fragole", 15, [5, 10]], [/ciliegi/, "ciliegia", "ciliegie", 8, [5, 10]], [/datter/, "dattero", "datteri", 8, [2, 3]], [/avocado/, "mezzo avocado", "mezzo avocado", 70, [1]],
+    [/pane|pancarr|toast/, "fetta", "fette", 30, [1, 2, 3]], [/cornett|brioche/, "pezzo", "pezzi", 50, [1]], [/muffin/, "muffin", "muffin", 80, [1]], [/merendin|girella|plumcake|tortino/, "pezzo", "pezzi", 35, [1, 2]],
+    [/cioccolat|fondente/, "quadratino", "quadratini", 5, [2, 4]],
+    [/noce\b|noci\b/, "noce", "noci", 4, [2, 4]], [/mandorl/, "mandorla", "mandorle", 1.2, [10, 20]], [/nocciol/, "nocciola", "nocciole", 1.2, [10, 20]], [/anacard/, "anacardo", "anacardi", 1.5, [10, 15]], [/pistacch/, "pistacchio", "pistacchi", 0.8, [20, 30]],
+    [/burro d.?arachid|burro di (mandorl|anacard|nocciol)|crema di (arachid|mandorl)/, "cucchiaino", "cucchiaini", 8, [1, 2, 3]],
+    [/olio/, "cucchiaino", "cucchiaini", 4.5, [1, 2, 3]], [/oliv/, "oliva", "olive", 4, [5, 10]],
+    [/mozzarell/, "mozzarella", "mozzarelle", 125, [1]], [/yogurt/, "vasetto", "vasetti", 125, [1, 2]], [/fiocchi di latte/, "porzione", "porzioni", 100, [1, 2]], [/grana|parmigian|pecorino/, "scaglia", "scaglie", 5, [2, 4, 6]],
+    [/prosciutto|bresaola|affettat|tacchino arrosto|fesa|speck|mortadell/, "fetta", "fette", 15, [2, 4]],
+    [/whey|proteine in polvere|proteine isolate/, "misurino", "misurini", 30, [1, 2]],
+    [/pomodorin/, "pomodorino", "pomodorini", 15, [5, 10]], [/pomodor/, "pomodoro", "pomodori", 120, [1]], [/carota|carote/, "carota", "carote", 80, [1, 2]], [/zucchin/, "zucchina", "zucchine", 200, [1]], [/patata|patate/, "patata", "patate", 150, [1, 2]],
+    [/gamber/, "gambero", "gamberi", 15, [5, 10]], [/polpett/, "polpetta", "polpette", 25, [3, 4]], [/nugget/, "nugget", "nugget", 20, [4, 6]], [/caramell|caramella/, "caramella", "caramelle", 5, [1, 2]], [/gelato/, "pallina", "palline", 50, [1, 2, 3]],
+    [/fetta/, "fetta", "fette", 30, [1, 2]]
   ];
-  function guessPiece(n) { var t = String(n || "").toLowerCase(); for (var i = 0; i < PIECES.length; i++) if (PIECES[i][0].test(t)) return PIECES[i][1]; return ""; }
+  function portionOf(n) { var t = String(n || "").toLowerCase(); for (var i = 0; i < PORTIONS.length; i++) if (PORTIONS[i][0].test(t)) return PORTIONS[i]; return null; }
+  function guessPiece(n) { var x = portionOf(n); return x ? x[3] : ""; }
+  function unitName(P) { return P.unit || "pz"; }
+  function portionChips(it, sq) {
+    var x = portionOf(it.n), out = [];
+    if (x) x[4].forEach(function (c) { out.push({ n: c, pw: x[3], us: x[1], up: x[2] }); });
+    if (sq > 0 && !(x && x[3] === sq)) out.push({ n: 1, pw: sq, us: "porzione", up: "porzioni" });
+    return out;
+  }
   function pickGrams() { var P = S.pick; return P.mode === "pz" ? (Number(P.n) || 0) * (Number(P.pw) || 0) : Number(P.g) || 0; }
   function prevText() {
     if (!S.pick) return "";
@@ -562,7 +445,15 @@ details[open] summary { margin-bottom: 8px; }
     var P = S.pick, pz = P.mode === "pz";
     return '<div class="picker"><strong>' + esc(P.it.n) + '</strong>' +
       '<div class="btns" role="group" aria-label="Unità"><button class="pill" data-k="mode-g" aria-pressed="' + !pz + '">Grammi</button><button class="pill" data-k="mode-pz" aria-pressed="' + pz + '">Pezzi</button></div>' +
-      (pz ? '<div><label class="lb" for="pzn">Quanti pezzi</label><input class="field" id="pzn" data-k="pzn" type="number" inputmode="decimal" min="0.5" step="0.5" value="' + esc(P.n) + '"></div>' +
+      (function () {
+        var cs = portionChips(P.it, P.sq || 0);
+        if (!cs.length) return "";
+        return '<div class="lb">Porzioni</div><div class="chips">' + cs.map(function (c, i) {
+          var g = c.n * c.pw, on = pz && Number(P.n) === c.n && Number(P.pw) === c.pw && P.unit === (c.n === 1 ? c.us : c.up);
+          return '<button class="chip" data-k="por-' + i + '" aria-pressed="' + on + '"><b>' + c.n + " " + (c.n === 1 ? c.us : c.up) + "</b><span>" + fmt(g) + " g · " + fmt(P.it.k * g / 100) + " kcal</span></button>";
+        }).join("") + "</div>";
+      })() +
+      (pz ? '<div><label class="lb" for="pzn">Quantità (' + (P.unit ? esc(P.unit) : "pezzi") + ')</label><input class="field" id="pzn" data-k="pzn" type="number" inputmode="decimal" min="0.5" step="0.5" value="' + esc(P.n) + '"></div>' +
         '<div><label class="lb" for="pzw">Peso di 1 pezzo (g)</label><input class="field" id="pzw" data-k="pzw" type="number" inputmode="decimal" min="0.1" step="0.5" value="' + esc(P.pw) + '"></div>' +
         (P.pwGuess ? '<div class="muted">Peso indicativo, correggilo se serve (guarda la confezione).</div>' : "")
         : '<div><label class="lb" for="gram">Quantità (g)</label><input class="field" id="gram" data-k="gram" type="number" inputmode="decimal" min="1" step="1" value="' + esc(P.g) + '"></div>') +
@@ -572,7 +463,6 @@ details[open] summary { margin-bottom: 8px; }
   function searchHtml() {
     return '<div><label class="lb" for="q">Cerca alimento</label>' +
       '<input class="field" id="q" data-k="q" type="search" autocomplete="off" placeholder="Es. petto di pollo, riso basmati" value="' + esc(S.q) + '"></div>' +
-      '<button class="btn" data-k="scan">Scansiona codice a barre</button>' +
       pickerHtml() + '<div class="res" id="res">' + resultsHtml() + "</div>";
   }
 
@@ -851,7 +741,7 @@ details[open] summary { margin-bottom: 8px; }
     }
     if (k.indexOf("pick-") === 0) {
       var pp = k.split("-"), it = (S[pp[1]] || [])[Number(pp[2])];
-      if (it && S.open !== null) { var gp = guessPiece(it.n); S.pick = { it: it, g: 100, meal: S.open, mode: "g", n: 1, pw: gp, pwGuess: !!gp }; }
+      if (it && S.open !== null) { var gp = guessPiece(it.n); S.pick = { it: it, g: 100, meal: S.open, mode: "g", n: 1, pw: gp, pwGuess: !!gp, unit: "", sq: Number(it.sq) || 0 }; }
       return render();
     }
     if (k.indexOf("go-") === 0 || k.indexOf("plus-") === 0) {
@@ -876,14 +766,18 @@ details[open] summary { margin-bottom: 8px; }
     }
     if (k === "close") { S.open = null; S.pick = null; S.q = ""; S.local = []; S.online = []; S.ai = []; S.msg = ""; return render(); }
     if (k === "cancel") { S.pick = null; return render(); }
-    if (k === "scan") return openScanner();
+    if (k.indexOf("por-") === 0 && S.pick) {
+      var ch = portionChips(S.pick.it, S.pick.sq || 0)[Number(k.slice(4))];
+      if (ch) { S.pick.mode = "pz"; S.pick.n = ch.n; S.pick.pw = ch.pw; S.pick.pwGuess = false; S.pick.unit = ch.n === 1 ? ch.us : ch.up; }
+      return render();
+    }
     if (k === "mode-g" || k === "mode-pz") { if (S.pick) { S.pick.mode = k === "mode-pz" ? "pz" : "g"; } return render(); }
     if (k === "add") {
       if (!S.pick) return;
       var g0 = pickGrams();
       if (!(g0 > 0)) return;
       var it2 = S.pick.it, f0 = g0 / 100, m0 = S.pick.meal;
-      if (S.pick.mode === "pz") it2 = { n: it2.n.slice(0, 66) + " (" + r1(Number(S.pick.n)) + " pz)", k: it2.k, p: it2.p, c: it2.c, f: it2.f };
+      if (S.pick.mode === "pz") it2 = { n: it2.n.slice(0, 60) + " (" + r1(Number(S.pick.n)) + " " + (S.pick.unit || "pz") + ")", k: it2.k, p: it2.p, c: it2.c, f: it2.f };
       S.pick = null; S.q = ""; S.local = []; S.online = []; S.ai = []; S.msg = "";
       return mutate(sel, function (r) { r.entries.push({ n: String(it2.n).slice(0, 80), g: g0, k: it2.k * f0, p: it2.p * f0, c: it2.c * f0, f: it2.f * f0, m: m0 }); });
     }
