@@ -1,11 +1,11 @@
 {
- "name": "Piano nutrizionale",
- "short_name": "Piano",
- "description": "Diario del piano nutrizionale: acqua, 5 pasti, calorie e macro",
+ "name": "Palestra",
+ "short_name": "Palestra",
+ "description": "Diario di allenamento: schede, serie, carichi e progressi",
  "start_url": "/",
  "display": "standalone",
- "background_color": "#eef3f1",
- "theme_color": "#0f766e",
+ "background_color": "#f1f1ee",
+ "theme_color": "#1d1e22",
  "icons": [
   {
    "src": "icon-192.png",
