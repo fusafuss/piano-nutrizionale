@@ -360,13 +360,15 @@ details summary { cursor: pointer; font-weight: 600; min-height: 40px; display: 
         }
       }
     }
-    h += '<section class="card"><h2>Inizia allenamento</h2>';
+    if (!data.plans.length) h += '<section class="card"><h2>Le mie schede</h2>';
     if (!data.plans.length) h += '<p class="muted" style="margin:0">Non hai ancora nessuna scheda. Creane una con i tuoi esercizi oppure parti con un allenamento libero.</p><div class="btns"><button class="btn acc" data-k="tab-schede">Crea la prima scheda</button></div>';
-    else data.plans.forEach(function (p) {
+    if (!data.plans.length) h += '</section>';
+    data.plans.forEach(function (p) {
       var last = finished().filter(function (w) { return w.planId === p.id; })[0];
-      h += '<div class="item"><div class="t"><b>' + esc(p.name) + '</b><span class="muted">' + p.ex.length + ' esercizi' + (last ? " · ultima volta " + dshort(last.date) : "") + '</span></div><button class="btn acc sm" data-k="go-' + esc(p.id) + '"' + (p.ex.length ? "" : " disabled") + '>Inizia</button></div>';
+      h += '<section class="card"><div class="row"><div><h2>' + esc(p.name) + '</h2><div class="muted">' + p.ex.length + ' esercizi' + (last ? " · ultima volta " + dshort(last.date) : "") + '</div></div><button class="btn acc" data-k="go-' + esc(p.id) + '"' + (p.ex.length ? "" : " disabled") + '>Inizia</button></div>' +
+        p.ex.map(function (e) { return '<div class="item"><div class="t"><b>' + esc(e.name) + '</b><span class="muted">' + esc(e.note || (e.sets + "x" + e.reps)) + (e.heavy ? " · carico alto" : "") + (e.rest ? " · rec. " + (e.rest >= 120 && e.rest % 60 === 0 ? e.rest / 60 + " min" : e.rest + " s") : "") + '</span></div></div>'; }).join("") + '</section>';
     });
-    h += '<div class="btns"><button class="btn" data-k="free">Allenamento libero</button></div></section>';
+    h += '<section class="card"><button class="btn" data-k="free">Allenamento libero</button></section>';
     var last = finished()[0];
     if (last) {
       h += '<section class="card"><h2>Ultimo allenamento</h2><div class="row"><b>' + esc(last.name) + '</b><span class="muted">' + dlong(last.date) + '</span></div>' +
@@ -380,8 +382,7 @@ details summary { cursor: pointer; font-weight: 600; min-height: 40px; display: 
     h += '<section class="card"><div class="row"><div><h2>' + esc(w.name) + '</h2><div class="muted">Volume <span id="wvol">' + fmt(wVol(w)) + '</span> kg · ' + wSets(w) + ' serie fatte</div></div></div>';
     if (S.cdel === "finish") h += '<div class="muted">' + (wSets(w) ? "Terminare e salvare l'allenamento?" : "Nessuna serie completata: l'allenamento non verrà salvato.") + '</div><div class="btns"><button class="btn" data-k="delno">Continua</button><button class="btn acc" data-k="finishyes">Termina</button></div>';
     else if (S.cdel === "abort") h += '<div class="muted">Annullare l\'allenamento? Si perde tutto quello che hai segnato.</div><div class="btns"><button class="btn" data-k="delno">No, continua</button><button class="btn danger" data-k="abortyes">Sì, annulla</button></div>';
-    else h += '<div class="btns"><button class="btn" data-k="abort">Annulla allenamento</button></div>' +
-      '<div><div class="lb">Recupero predefinito (se l\'esercizio non ne ha uno suo)</div><div class="btns">' + [60, 90, 120, 180].map(function (v) { return '<button class="pill" data-k="rest-' + v + '" aria-pressed="' + (restSec === v) + '">' + (v >= 120 ? v / 60 + " min" : v + " s") + '</button>'; }).join("") + '</div></div>';
+    else h += '<div class="btns"><button class="btn" data-k="abort">Annulla allenamento</button></div>';
     h += '</section>';
     w.ex.forEach(function (e, ei) {
       var l = lastOf(e.name, w.id);
@@ -492,7 +493,7 @@ details summary { cursor: pointer; font-weight: 600; min-height: 40px; display: 
     allNames().concat(LIB).forEach(function (n) { var k = plain(n); if (!seen[k]) { seen[k] = 1; } });
     dl.innerHTML = Object.keys(seen).map(function (k) { var n = (allNames().concat(LIB)).filter(function (x) { return plain(x) === k; })[0]; return '<option value="' + esc(n) + '">'; }).join("");
     document.getElementById("stats").innerHTML = statsHtml();
-    var tabs = [["oggi", data.active ? "In corso" : "Oggi"], ["schede", "Schede"], ["progressi", "Progressi"]];
+    var tabs = [["oggi", data.active ? "In corso" : "Schede"], ["schede", "Modifica"], ["progressi", "Progressi"]];
     document.getElementById("tabs").innerHTML = tabs.map(function (t) { return '<button class="tab" role="tab" data-k="tab-' + t[0] + '" aria-selected="' + (S.tab === t[0]) + '">' + t[1] + '</button>'; }).join("");
     document.getElementById("view").innerHTML = S.tab === "oggi" ? viewOggi() : S.tab === "schede" ? viewSchede() : viewProgressi();
     renderBar();
