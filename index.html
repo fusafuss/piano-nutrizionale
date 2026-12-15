@@ -143,7 +143,7 @@ details summary { cursor: pointer; font-weight: 600; min-height: 40px; display: 
 
   /* ---------- dati ---------- */
   function normSet(s) { s = s || {}; return { kg: s.kg === "" || s.kg == null ? "" : num(s.kg), reps: s.reps === "" || s.reps == null ? "" : Math.floor(num(s.reps)), done: !!s.done }; }
-  function normEx(e) { e = e || {}; return { id: String(e.id || uid()), name: String(e.name || "Esercizio").slice(0, 60), sets: (Array.isArray(e.sets) ? e.sets : []).slice(0, 30).map(normSet) }; }
+  function normEx(e) { e = e || {}; return { id: String(e.id || uid()), name: String(e.name || "Esercizio").slice(0, 80), note: String(e.note || "").slice(0, 60), rest: Math.max(0, Math.min(600, Math.floor(num(e.rest)))), sets: (Array.isArray(e.sets) ? e.sets : []).slice(0, 30).map(normSet) }; }
   function normW(w) {
     w = w || {};
     var date = /^\d{4}-\d{2}-\d{2}$/.test(w.date) ? w.date : iso(new Date());
@@ -152,7 +152,7 @@ details summary { cursor: pointer; font-weight: 600; min-height: 40px; display: 
   function normPlan(p) {
     p = p || {};
     return { id: String(p.id || uid()), name: String(p.name || "Scheda").slice(0, 60), ex: (Array.isArray(p.ex) ? p.ex : []).slice(0, 40).map(function (e) {
-      e = e || {}; return { id: String(e.id || uid()), name: String(e.name || "Esercizio").slice(0, 60), sets: Math.max(1, Math.min(20, Math.floor(num(e.sets)) || 3)), reps: Math.max(1, Math.min(100, Math.floor(num(e.reps)) || 10)) };
+      e = e || {}; return { id: String(e.id || uid()), name: String(e.name || "Esercizio").slice(0, 80), note: String(e.note || "").slice(0, 60), rest: Math.max(0, Math.min(600, Math.floor(num(e.rest)))), sets: Math.max(1, Math.min(20, Math.floor(num(e.sets)) || 3)), reps: Math.max(1, Math.min(100, Math.floor(num(e.reps)) || 10)) };
     }) };
   }
   var data = { plans: [], active: null, workouts: {} };
@@ -162,6 +162,17 @@ details summary { cursor: pointer; font-weight: 600; min-height: 40px; display: 
       data.plans = (raw.plans || []).map(normPlan);
       data.active = raw.active ? normW(raw.active) : null;
       Object.keys(raw.workouts || {}).forEach(function (k) { var w = normW(raw.workouts[k]); data.workouts[w.id] = w; });
+    }
+  } catch (e) {}
+  var SEED = [
+    ["Scheda A", [["Pressa inclinata", 3, 6, "3x6/4", 120], ["Lat triangolo", 3, 6, "3x6/4", 120], ["Hyperextension", 3, 12, "3x12/10", 90], ["Rowing mono", 3, 10, "3x10/8 per lato", 90], ["Alzate laterali manubri", 3, 12, "3x12/10", 90]]],
+    ["Scheda B", [["Affondi sul posto focus glutei", 3, 10, "3x10/8 per lato", 90], ["Lat machine", 3, 10, "3x10/8", 90], ["Hyperextension", 3, 12, "3x12/10", 90], ["Curl manubri in piedi", 3, 12, "3x12/10", 90], ["Leg extension", 3, 12, "3x12/10", 90], ["Push down sbarra ez", 3, 12, "3x12/10", 90]]],
+    ["Scheda C", [["Stacco rumeno manubri", 3, 10, "3x10/8", 90], ["Pulley", 3, 10, "3x10/8", 90], ["Ponte glutei su step con elastico", 3, 15, "3x15 lento, piedi sullo step, elastico sopra il ginocchio", 90], ["Lento avanti manubri p 80°", 3, 10, "3x10/8", 90], ["Hip thrust", 3, 15, "3x15", 90], ["Deadbug (lento)", 3, 8, "3x8 per lato, lento", 60]]]
+  ];
+  try {
+    if (!data.plans.length && !Object.keys(data.workouts).length && !data.active && !localStorage.getItem("palestra-seed-v1")) {
+      data.plans = SEED.map(function (p) { return normPlan({ id: uid(), name: p[0], ex: p[1].map(function (e) { return { id: uid(), name: e[0], sets: e[1], reps: e[2], note: e[3], rest: e[4] }; }) }); });
+      localStorage.setItem("palestra-seed-v1", "1"); localStorage.setItem(KEY, JSON.stringify(data));
     }
   } catch (e) {}
   var restSec = 90;
@@ -276,7 +287,7 @@ details summary { cursor: pointer; font-weight: 600; min-height: 40px; display: 
         var ls = l ? (l.sets[i] || l.sets[l.sets.length - 1]) : null;
         sets.push({ kg: ls ? ls.kg : "", reps: ls ? ls.reps : pe.reps, done: false });
       }
-      w.ex.push({ id: uid(), name: pe.name, sets: sets });
+      w.ex.push({ id: uid(), name: pe.name, note: pe.note, rest: pe.rest, sets: sets });
     });
     data.active = w; S.summary = null; S.rest = null; touch("active"); render();
   }
@@ -306,8 +317,9 @@ details summary { cursor: pointer; font-weight: 600; min-height: 40px; display: 
     S.summary = { id: w.id, prs: prs };
     touch(wkey(w)); touch("active"); render();
   }
-  function startRest() {
-    S.rest = { end: Date.now() + restSec * 1000, total: restSec, done: false };
+  function startRest(sec) {
+    sec = sec || restSec;
+    S.rest = { end: Date.now() + sec * 1000, total: sec, done: false };
     renderBar();
   }
 
@@ -358,12 +370,13 @@ details summary { cursor: pointer; font-weight: 600; min-height: 40px; display: 
     if (S.cdel === "finish") h += '<div class="muted">' + (wSets(w) ? "Terminare e salvare l'allenamento?" : "Nessuna serie completata: l'allenamento non verrà salvato.") + '</div><div class="btns"><button class="btn" data-k="delno">Continua</button><button class="btn acc" data-k="finishyes">Termina</button></div>';
     else if (S.cdel === "abort") h += '<div class="muted">Annullare l\'allenamento? Si perde tutto quello che hai segnato.</div><div class="btns"><button class="btn" data-k="delno">No, continua</button><button class="btn danger" data-k="abortyes">Sì, annulla</button></div>';
     else h += '<div class="btns"><button class="btn acc" data-k="finish">Termina allenamento</button><button class="btn" data-k="abort">Annulla</button></div>' +
-      '<div><div class="lb">Recupero tra le serie</div><div class="btns">' + [60, 90, 120, 180].map(function (v) { return '<button class="pill" data-k="rest-' + v + '" aria-pressed="' + (restSec === v) + '">' + (v >= 120 ? v / 60 + " min" : v + " s") + '</button>'; }).join("") + '</div></div>';
+      '<div><div class="lb">Recupero predefinito (se l\'esercizio non ne ha uno suo)</div><div class="btns">' + [60, 90, 120, 180].map(function (v) { return '<button class="pill" data-k="rest-' + v + '" aria-pressed="' + (restSec === v) + '">' + (v >= 120 ? v / 60 + " min" : v + " s") + '</button>'; }).join("") + '</div></div>';
     h += '</section>';
     w.ex.forEach(function (e, ei) {
       var l = lastOf(e.name, w.id);
       h += '<section class="card"><div class="row"><h3 style="font-size:1.4rem;text-transform:uppercase">' + esc(e.name) + '</h3>' +
         (S.cdel === "ex-" + ei ? '<span class="btns"><button class="btn sm" data-k="delno">No</button><button class="btn sm danger" data-k="exyes-' + ei + '">Rimuovi</button></span>' : '<button class="x" data-k="exdel-' + ei + '" aria-label="Rimuovi esercizio">✕</button>') + '</div>' +
+        ((e.note || e.rest) ? '<div class="hint"><b>' + esc(e.note) + '</b>' + (e.note && e.rest ? " · " : "") + (e.rest ? "recupero " + (e.rest >= 120 && e.rest % 60 === 0 ? e.rest / 60 + " min" : e.rest + " s") : "") + '</div>' : "") +
         (l ? '<div class="hint">' + esc(lastText(l)) + '</div>' : "") +
         '<div class="sets"><span class="h">#</span><span class="h">kg</span><span class="h">Rip.</span><span class="h"></span>';
       e.sets.forEach(function (s, si) {
@@ -387,7 +400,9 @@ details summary { cursor: pointer; font-weight: 600; min-height: 40px; display: 
       h += '<div class="item" style="align-items:flex-start;flex-wrap:wrap"><div class="t" style="flex-basis:100%"><b>' + esc(e.name) + '</b></div>' +
         '<div style="width:84px"><label class="lb" for="ps' + i + '">Serie</label><input class="field" id="ps' + i + '" inputmode="numeric" data-f="psets" data-i="' + i + '" value="' + e.sets + '"></div>' +
         '<div style="width:84px"><label class="lb" for="pr' + i + '">Rip.</label><input class="field" id="pr' + i + '" inputmode="numeric" data-f="preps" data-i="' + i + '" value="' + e.reps + '"></div>' +
-        '<span class="btns" style="margin-left:auto;align-self:flex-end;flex-wrap:nowrap">' +
+        '<div style="width:96px"><label class="lb" for="pc' + i + '">Recupero s</label><input class="field" id="pc' + i + '" inputmode="numeric" data-f="prest" data-i="' + i + '" value="' + (e.rest || "") + '" placeholder="auto"></div>' +
+        '<div style="flex-basis:100%"><label class="lb" for="pn' + i + '">Nota</label><input class="field" id="pn' + i + '" data-f="pnote" data-i="' + i + '" value="' + esc(e.note) + '" placeholder="Es. 3x6/4 lento"></div>' +
+        '<span class="btns" style="margin-left:auto;flex-wrap:nowrap">' +
         '<button class="x" data-k="up-' + i + '" aria-label="Sposta su"' + (i ? "" : " disabled") + '>↑</button><button class="x" data-k="dn-' + i + '" aria-label="Sposta giù"' + (i < p.ex.length - 1 ? "" : " disabled") + '>↓</button>' +
         (S.cdel === "pex-" + i ? '<button class="btn sm danger" data-k="pexyes-' + i + '">Rimuovi</button><button class="btn sm" data-k="delno">No</button>' : '<button class="x" data-k="pexdel-' + i + '" aria-label="Rimuovi esercizio">✕</button>') + '</span></div>';
     });
@@ -489,7 +504,7 @@ details summary { cursor: pointer; font-weight: 600; min-height: 40px; display: 
       var c = k.split("-"), s = w.ex[c[1]].sets[c[2]];
       s.done = !s.done;
       if (s.done && s.reps === "") s.reps = 10;
-      touch("active"); if (s.done) startRest(); else { S.rest = null; }
+      touch("active"); if (s.done) startRest(w.ex[c[1]].rest); else { S.rest = null; }
       return render();
     }
     if (w && k.indexOf("addset-") === 0) { var ex = w.ex[Number(k.slice(7))], ls = ex.sets[ex.sets.length - 1]; return mut(function () { ex.sets.push({ kg: ls ? ls.kg : "", reps: ls ? ls.reps : 10, done: false }); }); }
@@ -510,7 +525,7 @@ details summary { cursor: pointer; font-weight: 600; min-height: 40px; display: 
     if (k === "back") { S.edit = null; S.cdel = ""; return render(); }
     var p = S.edit ? data.plans.filter(function (x) { return x.id === S.edit; })[0] : null;
     if (p) {
-      if (k === "paddex") { var pi = document.getElementById("paddname"), nm = pi ? pi.value.trim().slice(0, 60) : ""; if (!nm) return; var l = lastOf(nm, ""); p.ex.push({ id: uid(), name: nm, sets: l ? l.sets.length : 3, reps: l && l.sets[0] ? num(l.sets[0].reps) || 10 : 10 }); S.addName = ""; touch("plans"); return render(); }
+      if (k === "paddex") { var pi = document.getElementById("paddname"), nm = pi ? pi.value.trim().slice(0, 60) : ""; if (!nm) return; var l = lastOf(nm, ""); p.ex.push({ id: uid(), name: nm, note: "", rest: 0, sets: l ? l.sets.length : 3, reps: l && l.sets[0] ? num(l.sets[0].reps) || 10 : 10 }); S.addName = ""; touch("plans"); return render(); }
       if (k.indexOf("up-") === 0 || k.indexOf("dn-") === 0) { var i = Number(k.slice(3)), j = k[0] === "u" ? i - 1 : i + 1; if (p.ex[j]) { var t = p.ex[i]; p.ex[i] = p.ex[j]; p.ex[j] = t; touch("plans"); render(); } return; }
       if (k.indexOf("pexdel-") === 0) { S.cdel = "pex-" + k.slice(7); return render(); }
       if (k.indexOf("pexyes-") === 0) { p.ex.splice(Number(k.slice(7)), 1); S.cdel = ""; touch("plans"); return render(); }
@@ -537,6 +552,8 @@ details summary { cursor: pointer; font-weight: 600; min-height: 40px; display: 
     if (!p) return;
     if (f === "pname") { p.name = t.value.slice(0, 60) || "Scheda"; touch("plans"); }
     else if (f === "psets") { p.ex[t.getAttribute("data-i")].sets = Math.max(1, Math.min(20, Math.floor(num(t.value)) || 1)); touch("plans"); }
+    else if (f === "prest") { p.ex[t.getAttribute("data-i")].rest = Math.max(0, Math.min(600, Math.floor(num(t.value)))); touch("plans"); }
+    else if (f === "pnote") { p.ex[t.getAttribute("data-i")].note = t.value.slice(0, 60); touch("plans"); }
     else if (f === "preps") { p.ex[t.getAttribute("data-i")].reps = Math.max(1, Math.min(100, Math.floor(num(t.value)) || 1)); touch("plans"); }
   });
   document.addEventListener("change", function (ev) {
