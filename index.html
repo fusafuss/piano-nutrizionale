@@ -377,7 +377,7 @@ details summary { cursor: pointer; font-weight: 600; min-height: 40px; display: 
 
   function viewActive() {
     var w = data.active, h = "";
-    h += '<section class="card"><div class="row"><div><h2>' + esc(w.name) + '</h2><div class="muted">Volume <span id="wvol">' + fmt(wVol(w)) + '</span> kg · ' + wSets(w) + ' serie fatte</div></div><div class="timer" id="wtime">' + hms((Date.now() - w.start) / 1000) + '</div></div>';
+    h += '<section class="card"><div class="row"><div><h2>' + esc(w.name) + '</h2><div class="muted">Volume <span id="wvol">' + fmt(wVol(w)) + '</span> kg · ' + wSets(w) + ' serie fatte</div></div></div>';
     if (S.cdel === "finish") h += '<div class="muted">' + (wSets(w) ? "Terminare e salvare l'allenamento?" : "Nessuna serie completata: l'allenamento non verrà salvato.") + '</div><div class="btns"><button class="btn" data-k="delno">Continua</button><button class="btn acc" data-k="finishyes">Termina</button></div>';
     else if (S.cdel === "abort") h += '<div class="muted">Annullare l\'allenamento? Si perde tutto quello che hai segnato.</div><div class="btns"><button class="btn" data-k="delno">No, continua</button><button class="btn danger" data-k="abortyes">Sì, annulla</button></div>';
     else h += '<div class="btns"><button class="btn acc" data-k="finish">Termina allenamento</button><button class="btn" data-k="abort">Annulla</button></div>' +
