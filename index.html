@@ -380,7 +380,7 @@ details summary { cursor: pointer; font-weight: 600; min-height: 40px; display: 
     h += '<section class="card"><div class="row"><div><h2>' + esc(w.name) + '</h2><div class="muted">Volume <span id="wvol">' + fmt(wVol(w)) + '</span> kg · ' + wSets(w) + ' serie fatte</div></div></div>';
     if (S.cdel === "finish") h += '<div class="muted">' + (wSets(w) ? "Terminare e salvare l'allenamento?" : "Nessuna serie completata: l'allenamento non verrà salvato.") + '</div><div class="btns"><button class="btn" data-k="delno">Continua</button><button class="btn acc" data-k="finishyes">Termina</button></div>';
     else if (S.cdel === "abort") h += '<div class="muted">Annullare l\'allenamento? Si perde tutto quello che hai segnato.</div><div class="btns"><button class="btn" data-k="delno">No, continua</button><button class="btn danger" data-k="abortyes">Sì, annulla</button></div>';
-    else h += '<div class="btns"><button class="btn acc" data-k="finish">Termina allenamento</button><button class="btn" data-k="abort">Annulla</button></div>' +
+    else h += '<div class="btns"><button class="btn" data-k="abort">Annulla allenamento</button></div>' +
       '<div><div class="lb">Recupero predefinito (se l\'esercizio non ne ha uno suo)</div><div class="btns">' + [60, 90, 120, 180].map(function (v) { return '<button class="pill" data-k="rest-' + v + '" aria-pressed="' + (restSec === v) + '">' + (v >= 120 ? v / 60 + " min" : v + " s") + '</button>'; }).join("") + '</div></div>';
     h += '</section>';
     w.ex.forEach(function (e, ei) {
@@ -518,7 +518,9 @@ details summary { cursor: pointer; font-weight: 600; min-height: 40px; display: 
       var c = k.split("-"), s = w.ex[c[1]].sets[c[2]];
       s.done = !s.done;
       if (s.done && s.reps === "") s.reps = 10;
-      touch("active"); if (s.done) startRest(w.ex[c[1]].rest); else { S.rest = null; }
+      touch("active");
+      if (s.done && w.ex.every(function (x) { return x.sets.every(function (y) { return y.done; }); })) return finishWorkout();
+      if (s.done) startRest(w.ex[c[1]].rest); else { S.rest = null; }
       return render();
     }
     if (w && k.indexOf("addset-") === 0) { var ex = w.ex[Number(k.slice(7))], ls = ex.sets[ex.sets.length - 1]; return mut(function () { ex.sets.push({ kg: ls ? ls.kg : "", reps: ls ? ls.reps : 10, done: false }); }); }
@@ -591,6 +593,7 @@ details summary { cursor: pointer; font-weight: 600; min-height: 40px; display: 
     }
   }, 1000);
 
+  if (data.active && data.active.date !== iso(new Date())) { finishWorkout(); if (S.summary && S.summary.empty) S.summary = null; }
   render();
 })();
 </script>
