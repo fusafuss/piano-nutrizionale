@@ -119,6 +119,13 @@ h2 { font-size: 1.5rem; text-transform: uppercase; line-height: 1.1; }
 .chk[aria-pressed="true"] { background: var(--good); border-color: var(--good); color: #fff; }
 .chk[aria-pressed="true"] svg { opacity: 1; }
 .hint { font-size: 0.8rem; color: var(--muted); }
+.ld { margin-top: 10px; display: flex; flex-direction: column; gap: 6px; }
+.ld .lb { margin: 0; }
+.ldr { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.ldr .field { width: 112px; text-align: center; font-weight: 600; font-size: 1.15rem; font-variant-numeric: tabular-nums; }
+.okk { color: var(--good); font-weight: 600; font-size: .82rem; }
+.pill.sm { min-height: 40px; padding: 6px 14px; font-size: .85rem; }
+.btn, .tab, .pill, .chk { -webkit-user-select: none; user-select: none; }
 .bar { position: fixed; left: max(12px, env(safe-area-inset-left, 0px)); right: max(12px, env(safe-area-inset-right, 0px)); bottom: calc(12px + env(safe-area-inset-bottom, 0px)); z-index: 20; max-width: 536px; margin: 0 auto; border-radius: 24px; overflow: hidden; background: linear-gradient(135deg, var(--hero-a), var(--hero-b)); color: var(--hero-ink); box-shadow: 0 18px 40px -12px rgba(0,0,0,.6); }
 .bar[hidden] { display: none; }
 .bp { height: 4px; background: rgba(255,255,255,.12); }
@@ -371,6 +378,31 @@ details summary { cursor: pointer; font-weight: 600; min-height: 40px; display: 
   }
 
   /* ---------- viste ---------- */
+  /* ---------- carichi segnati sotto l'esercizio ---------- */
+  function todayW(planId) {
+    var t = iso(new Date());
+    return Object.keys(data.workouts).map(function (k) { return data.workouts[k]; }).filter(function (x) { return x.planId === planId && x.date === t; })[0] || null;
+  }
+  function topKg(sets) { return sets.reduce(function (m, s) { return Math.max(m, num(s.kg)); }, 0); }
+  function logLoad(planId, i, raw) {
+    var p = data.plans.filter(function (x) { return x.id === planId; })[0];
+    if (!p || !p.ex[i]) return;
+    var e = p.ex[i], kg = String(raw).trim() === "" ? 0 : num(raw), w = todayW(p.id), key = plain(e.name);
+    if (!w) {
+      if (!kg) return;
+      w = normW({ id: uid(), date: iso(new Date()), name: p.name, planId: p.id, start: Date.now(), end: Date.now(), ex: [] });
+      data.workouts[w.id] = w;
+    }
+    var ex = w.ex.filter(function (x) { return plain(x.name) === key; })[0];
+    if (!kg) {
+      w.ex = w.ex.filter(function (x) { return plain(x.name) !== key; });
+      if (!w.ex.length) { delete data.workouts[w.id]; touch(wkey(w)); render(); return; }
+    } else {
+      var sets = []; for (var n = 0; n < e.sets; n++) sets.push({ kg: kg, reps: e.reps, done: true });
+      if (ex) ex.sets = sets; else w.ex.push(normEx({ id: uid(), name: e.name, note: e.note, rest: e.rest, rmin: e.rmin, heavy: e.heavy, sets: sets }));
+    }
+    w.end = Date.now(); touch(wkey(w)); setStatus(kg ? "Carico salvato" : "Carico tolto"); render();
+  }
   function exLabel() { return '<div class="muted">Esercizi suggeriti si aprono scrivendo; puoi anche inserirne uno tuo.</div>'; }
 
   function viewOggi() {
@@ -391,11 +423,16 @@ details summary { cursor: pointer; font-weight: 600; min-height: 40px; display: 
     if (!data.plans.length) h += '<p class="muted" style="margin:0">Non hai ancora nessuna scheda. Creane una con i tuoi esercizi oppure parti con un allenamento libero.</p><div class="btns"><button class="btn acc" data-k="tab-schede">Crea la prima scheda</button></div>';
     if (!data.plans.length) h += '</section>';
     data.plans.forEach(function (p) {
-      var last = finished().filter(function (w) { return w.planId === p.id; })[0];
-      h += '<section class="card"><div class="row"><div><span class="kick">' + (last ? "Ultima volta " + dshort(last.date) : "Pronta da iniziare") + '</span><h2>' + esc(p.name) + '</h2><div class="muted">' + p.ex.length + (p.ex.length === 1 ? ' esercizio' : ' esercizi') + '</div></div><button class="btn acc go" data-k="go-' + esc(p.id) + '"' + (p.ex.length ? "" : " disabled") + '><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.5v15l13-7.5z"/></svg>Inizia</button></div><div class="lx">' +
+      var tw = todayW(p.id), done = tw ? tw.ex.length : 0;
+      h += '<section class="card"><div><span class="kick">' + (done ? "Oggi " + done + " di " + p.ex.length + " segnati" : "Segna i carichi di oggi") + '</span><h2>' + esc(p.name) + '</h2><div class="muted">' + p.ex.length + (p.ex.length === 1 ? ' esercizio' : ' esercizi') + '</div></div><div class="lx">' +
         p.ex.map(function (e, i) {
           var rest = e.rest ? "Rec. " + (e.rest >= 120 && e.rest % 60 === 0 ? e.rest / 60 + " min" : e.rest + " s") : "";
-          return '<div class="li"><span class="num">' + (i + 1) + '</span><div class="t"><b>' + esc(e.name) + '</b><span class="muted">' + esc(e.note || (e.sets + "x" + e.reps)) + '</span>' + ((e.heavy || rest) ? '<span class="tags">' + (e.heavy ? '<span class="tg hot">Carico alto</span>' : "") + (rest ? '<span class="tg">' + rest + '</span>' : "") + '</span>' : "") + '</div></div>';
+          var te = tw ? tw.ex.filter(function (x) { return plain(x.name) === plain(e.name); })[0] : null;
+          var cur = te && te.sets.length ? topKg(te.sets) : 0, l = lastOf(e.name, tw ? tw.id : ""), lk = l ? topKg(l.sets) : 0, id = "ld-" + p.id + "-" + i;
+          var hint = te ? '<span class="okk">✓ Segnato oggi</span>' : (l ? '<span class="muted">Ultima volta: ' + r1(lk) + ' kg · ' + dshort(l.date) + '</span>' : '<span class="muted">Prima volta</span>');
+          return '<div class="li"><span class="num">' + (i + 1) + '</span><div class="t"><b>' + esc(e.name) + '</b><span class="muted">' + esc(e.note || (e.sets + "x" + e.reps)) + '</span>' + ((e.heavy || rest) ? '<span class="tags">' + (e.heavy ? '<span class="tg hot">Carico alto</span>' : "") + (rest ? '<span class="tg">' + rest + '</span>' : "") + '</span>' : "") +
+            '<div class="ld"><label class="lb" for="' + id + '">Carico (kg)</label><div class="ldr"><input class="field" id="' + id + '" inputmode="decimal" autocomplete="off" data-f="load" data-p="' + esc(p.id) + '" data-i="' + i + '" value="' + (cur ? String(cur).replace(".", ",") : "") + '" placeholder="' + (lk ? r1(lk) : "kg") + '">' +
+            (lk && !cur ? '<button class="pill sm" data-k="same-' + esc(p.id) + '-' + i + '">Come l\'ultima</button>' : "") + '</div>' + hint + '</div></div></div>';
         }).join("") + '</div></section>';
     });
     h += '<section class="card"><button class="btn" data-k="free">Allenamento libero</button></section>';
@@ -544,6 +581,7 @@ details summary { cursor: pointer; font-weight: 600; min-height: 40px; display: 
     if (k === "delno") { S.cdel = ""; return render(); }
     if (k === "sumx") { S.summary = null; return render(); }
     if (k === "free") return startWorkout(null);
+    if (k.indexOf("same-") === 0) { var sp = k.slice(5).split("-"), spl = data.plans.filter(function (x) { return x.id === sp[0]; })[0]; if (spl && spl.ex[sp[1]]) { var sl = lastOf(spl.ex[sp[1]].name, ""); if (sl) logLoad(sp[0], Number(sp[1]), String(topKg(sl.sets))); } return; }
     if (k.indexOf("go-") === 0) { var pl = data.plans.filter(function (p) { return p.id === k.slice(3); })[0]; if (pl) startWorkout(pl); return; }
     if (k === "finish") { S.cdel = "finish"; return render(); }
     if (k === "abort") { S.cdel = "abort"; return render(); }
@@ -593,7 +631,7 @@ details summary { cursor: pointer; font-weight: 600; min-height: 40px; display: 
   document.addEventListener("input", function (ev) {
     var t = ev.target, f = t.getAttribute && t.getAttribute("data-f");
     if (t.id === "addname" || t.id === "paddname") { S.addName = t.value; return; }
-    if (!f) return;
+    if (!f || f === "load") return;
     if (f === "kg" || f === "reps") {
       var w = data.active; if (!w) return;
       var s = w.ex[t.getAttribute("data-e")].sets[t.getAttribute("data-s")];
@@ -612,6 +650,7 @@ details summary { cursor: pointer; font-weight: 600; min-height: 40px; display: 
   });
   document.addEventListener("change", function (ev) {
     if (ev.target.id === "exsel") { S.ex = ev.target.value; render(); }
+    else if (ev.target.getAttribute && ev.target.getAttribute("data-f") === "load") logLoad(ev.target.getAttribute("data-p"), Number(ev.target.getAttribute("data-i")), ev.target.value);
   });
   document.addEventListener("keydown", function (ev) {
     if (ev.key !== "Enter") return;
