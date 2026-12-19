@@ -119,6 +119,12 @@ h2 { font-size: 1.5rem; text-transform: uppercase; line-height: 1.1; }
 .chk[aria-pressed="true"] { background: var(--good); border-color: var(--good); color: #fff; }
 .chk[aria-pressed="true"] svg { opacity: 1; }
 .hint { font-size: 0.8rem; color: var(--muted); }
+.card.acc { padding: 0; overflow: hidden; gap: 0; }
+.acch { all: unset; box-sizing: border-box; width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 18px 20px; cursor: pointer; min-height: 64px; -webkit-tap-highlight-color: transparent; }
+.acch h2 { margin: 0 0 2px; }
+.acch .chev { flex: none; color: var(--muted); transition: transform .2s; }
+.card.acc.open .chev { transform: rotate(180deg); color: var(--accent); }
+.card.acc .lx { padding: 0 20px 16px; }
 .ld { margin-top: 10px; display: flex; flex-direction: column; gap: 6px; }
 .ld .lb { margin: 0; }
 .ldr { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
@@ -232,7 +238,7 @@ details summary { cursor: pointer; font-weight: 600; min-height: 40px; display: 
   var restSec = 90;
   try { var rs = Number(localStorage.getItem(RKEY)); if (rs >= 15 && rs <= 600) restSec = rs; } catch (e) {}
 
-  var S = { tab: "oggi", edit: null, cdel: "", hist: "", ex: "", summary: null, rest: null, addName: "" };
+  var S = { tab: "oggi", edit: null, cdel: "", hist: "", ex: "", summary: null, rest: null, addName: "", open: "" };
   var dirty = migrated ? { plans: 1 } : {}, col = null, chain = Promise.resolve(), flushTimer = null, seeded = false;
 
   function saveLocal() { try { localStorage.setItem(KEY, JSON.stringify(data)); } catch (e) {} }
@@ -424,7 +430,8 @@ details summary { cursor: pointer; font-weight: 600; min-height: 40px; display: 
     if (!data.plans.length) h += '</section>';
     data.plans.forEach(function (p) {
       var tw = todayW(p.id), done = tw ? tw.ex.length : 0;
-      h += '<section class="card"><div><span class="kick">' + (done ? "Oggi " + done + " di " + p.ex.length + " segnati" : "Segna i carichi di oggi") + '</span><h2>' + esc(p.name) + '</h2><div class="muted">' + p.ex.length + (p.ex.length === 1 ? ' esercizio' : ' esercizi') + '</div></div><div class="lx">' +
+      var op = S.open === p.id;
+      h += '<section class="card acc' + (op ? " open" : "") + '"><button class="acch" data-k="open-' + esc(p.id) + '" aria-expanded="' + op + '"><div><h2>' + esc(p.name) + '</h2><div class="muted">' + p.ex.length + (p.ex.length === 1 ? ' esercizio' : ' esercizi') + (done ? ' · ' + done + (done === 1 ? ' segnato oggi' : ' segnati oggi') : '') + '</div></div><svg class="chev" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></button>' + (op ? '<div class="lx">' : '') + (!op ? '' :
         p.ex.map(function (e, i) {
           var rest = e.rest ? "Rec. " + (e.rest >= 120 && e.rest % 60 === 0 ? e.rest / 60 + " min" : e.rest + " s") : "";
           var te = tw ? tw.ex.filter(function (x) { return plain(x.name) === plain(e.name); })[0] : null;
@@ -433,7 +440,7 @@ details summary { cursor: pointer; font-weight: 600; min-height: 40px; display: 
           return '<div class="li"><span class="num">' + (i + 1) + '</span><div class="t"><b>' + esc(e.name) + '</b><span class="muted">' + esc(e.note || (e.sets + "x" + e.reps)) + '</span>' + ((e.heavy || rest) ? '<span class="tags">' + (e.heavy ? '<span class="tg hot">Carico alto</span>' : "") + (rest ? '<span class="tg">' + rest + '</span>' : "") + '</span>' : "") +
             '<div class="ld"><label class="lb" for="' + id + '">Carico (kg)</label><div class="ldr"><input class="field" id="' + id + '" inputmode="decimal" autocomplete="off" data-f="load" data-p="' + esc(p.id) + '" data-i="' + i + '" value="' + (cur ? String(cur).replace(".", ",") : "") + '" placeholder="' + (lk ? r1(lk) : "kg") + '">' +
             (lk && !cur ? '<button class="pill sm" data-k="same-' + esc(p.id) + '-' + i + '">Come l\'ultima</button>' : "") + '</div>' + hint + '</div></div></div>';
-        }).join("") + '</div></section>';
+        }).join("")) + (op ? '</div>' : '') + '</section>';
     });
     h += '<section class="card"><button class="btn" data-k="free">Allenamento libero</button></section>';
     var last = finished()[0];
@@ -581,6 +588,7 @@ details summary { cursor: pointer; font-weight: 600; min-height: 40px; display: 
     if (k === "delno") { S.cdel = ""; return render(); }
     if (k === "sumx") { S.summary = null; return render(); }
     if (k === "free") return startWorkout(null);
+    if (k.indexOf("open-") === 0) { var oid = k.slice(5); S.open = S.open === oid ? "" : oid; return render(); }
     if (k.indexOf("same-") === 0) { var sp = k.slice(5).split("-"), spl = data.plans.filter(function (x) { return x.id === sp[0]; })[0]; if (spl && spl.ex[sp[1]]) { var sl = lastOf(spl.ex[sp[1]].name, ""); if (sl) logLoad(sp[0], Number(sp[1]), String(topKg(sl.sets))); } return; }
     if (k.indexOf("go-") === 0) { var pl = data.plans.filter(function (p) { return p.id === k.slice(3); })[0]; if (pl) startWorkout(pl); return; }
     if (k === "finish") { S.cdel = "finish"; return render(); }
