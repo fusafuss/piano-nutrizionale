@@ -119,6 +119,12 @@ h2 { font-size: 1.5rem; text-transform: uppercase; line-height: 1.1; }
 .chk[aria-pressed="true"] { background: var(--good); border-color: var(--good); color: #fff; }
 .chk[aria-pressed="true"] svg { opacity: 1; }
 .hint { font-size: 0.8rem; color: var(--muted); }
+.tmb > :only-child { grid-column: 1 / -1; }
+.vid { width: 100%; max-height: 60vh; border-radius: 16px; background: #000; display: block; }
+label.btn { display: flex; align-items: center; justify-content: center; cursor: pointer; }
+.tabs { grid-template-columns: repeat(4, 1fr) !important; }
+.tab { padding: 10px 2px !important; font-size: .78rem; gap: 4px !important; }
+.tab svg { width: 16px !important; height: 16px !important; }
 .card.tmr { gap: 10px; }
 .tmb { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .card.acc { padding: 0; overflow: hidden; gap: 0; }
@@ -240,7 +246,7 @@ details summary { cursor: pointer; font-weight: 600; min-height: 40px; display: 
   var restSec = 90;
   try { var rs = Number(localStorage.getItem(RKEY)); if (rs >= 15 && rs <= 600) restSec = rs; } catch (e) {}
 
-  var S = { tab: "oggi", edit: null, cdel: "", hist: "", ex: "", summary: null, rest: null, addName: "", open: "" };
+  var S = { tab: "oggi", edit: null, cdel: "", hist: "", ex: "", summary: null, rest: null, addName: "", open: "", vurl: {}, vname: {}, vbusy: "" };
   var dirty = migrated ? { plans: 1 } : {}, col = null, chain = Promise.resolve(), flushTimer = null, seeded = false;
 
   function saveLocal() { try { localStorage.setItem(KEY, JSON.stringify(data)); } catch (e) {} }
@@ -538,6 +544,66 @@ details summary { cursor: pointer; font-weight: 600; min-height: 40px; display: 
     return '<svg class="chart" viewBox="0 0 ' + W + " " + H + '" role="img" aria-label="Peso massimo per allenamento"><defs><linearGradient id="ga" x1="0" y1="0" x2="0" y2="1"><stop offset="0" style="stop-color:var(--accent);stop-opacity:.3"/><stop offset="1" style="stop-color:var(--accent);stop-opacity:0"/></linearGradient></defs>' + g + '<path d="' + area + '" fill="url(#ga)"/><path d="' + path + '" fill="none" stroke="var(--accent)" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>' + dots +
       '<text x="' + L + '" y="' + (H - 8) + '" font-size="10" fill="var(--muted)">' + dshort(pts[0].date) + '</text><text x="' + (W - R) + '" y="' + (H - 8) + '" text-anchor="end" font-size="10" fill="var(--muted)">' + dshort(pts[pts.length - 1].date) + '</text></svg>';
   }
+  /* ---------- video degli esercizi (salvati sul dispositivo, IndexedDB) ---------- */
+  var vdb = null;
+  function vOpen(cb) {
+    if (vdb) return cb(vdb);
+    try {
+      var rq = indexedDB.open("palestra-video", 1);
+      rq.onupgradeneeded = function () { rq.result.createObjectStore("v"); };
+      rq.onsuccess = function () { vdb = rq.result; cb(vdb); };
+      rq.onerror = function () { cb(null); };
+    } catch (e) { cb(null); }
+  }
+  function vLoad() {
+    vOpen(function (db) {
+      if (!db) return;
+      var st = db.transaction("v").objectStore("v"), rq = st.openCursor();
+      rq.onsuccess = function () {
+        var c = rq.result;
+        if (c) { S.vurl[c.key] = URL.createObjectURL(c.value.blob); S.vname[c.key] = c.value.name; c.continue(); }
+        else if (S.tab === "video") render();
+      };
+    });
+  }
+  function vSave(key, name, file) {
+    S.vbusy = key; render();
+    vOpen(function (db) {
+      if (!db) { S.vbusy = ""; setStatus("Salvataggio non disponibile"); return render(); }
+      var tx = db.transaction("v", "readwrite");
+      tx.objectStore("v").put({ name: name, blob: file }, key);
+      tx.oncomplete = function () { if (S.vurl[key]) URL.revokeObjectURL(S.vurl[key]); S.vurl[key] = URL.createObjectURL(file); S.vname[key] = name; S.vbusy = ""; setStatus("Video salvato"); render(); };
+      tx.onerror = function () { S.vbusy = ""; setStatus("Video troppo grande o spazio finito"); render(); };
+    });
+  }
+  function vDel(key) {
+    vOpen(function (db) {
+      if (!db) return;
+      var tx = db.transaction("v", "readwrite"); tx.objectStore("v").delete(key);
+      tx.oncomplete = function () { if (S.vurl[key]) URL.revokeObjectURL(S.vurl[key]); delete S.vurl[key]; delete S.vname[key]; S.cdel = ""; setStatus("Video eliminato"); render(); };
+    });
+  }
+  function exNames() {
+    var seen = {}, out = [];
+    data.plans.forEach(function (p) { p.ex.forEach(function (e) { var k = plain(e.name); if (!seen[k]) { seen[k] = 1; out.push(e.name); } }); });
+    allNames().forEach(function (n) { var k = plain(n); if (!seen[k]) { seen[k] = 1; out.push(n); } });
+    return out;
+  }
+  function viewVideo() {
+    var names = exNames(), h = '<section class="card"><h2>Video esercizi</h2><p class="muted" style="margin:0">Carica un video per ogni esercizio, così ricordi come si fa. I video restano su questo telefono.</p></section>';
+    if (!names.length) return h + '<section class="card"><p class="muted" style="margin:0">Aggiungi prima degli esercizi alle schede.</p></section>';
+    names.forEach(function (n) {
+      var k = plain(n), u = S.vurl[k], busy = S.vbusy === k;
+      h += '<section class="card"><div class="row"><b>' + esc(n) + '</b>' + (u ? '<span class="tg">Video</span>' : '<span class="muted">Nessun video</span>') + '</div>' +
+        (u ? '<video class="vid" src="' + u + '" controls playsinline preload="metadata"></video>' : '') +
+        (busy ? '<div class="muted">Salvataggio in corso…</div>' :
+          '<div class="tmb"><label class="btn ' + (u ? '' : 'acc') + '">' + (u ? 'Sostituisci' : 'Carica video') + '<input type="file" accept="video/*" hidden data-f="vid" data-n="' + esc(n) + '"></label>' +
+          (u ? (S.cdel === "v-" + k ? '<button class="btn" data-k="vyes-' + esc(k) + '" style="color:var(--bad,#ff6b6b)">Sì, elimina</button>' : '<button class="btn" data-k="vdel-' + esc(k) + '">Elimina</button>') : '') + '</div>') +
+        '</section>';
+    });
+    return h;
+  }
+
   function viewProgressi() {
     var list = finished(), h = "";
     if (!list.length) return '<section class="card"><h2>Progressi</h2><p class="muted" style="margin:0">Qui compaiono storico, grafici e record dopo il tuo primo allenamento salvato.</p></section>';
@@ -581,10 +647,10 @@ details summary { cursor: pointer; font-weight: 600; min-height: 40px; display: 
     allNames().concat(LIB).forEach(function (n) { var k = plain(n); if (!seen[k]) { seen[k] = 1; } });
     dl.innerHTML = Object.keys(seen).map(function (k) { var n = (allNames().concat(LIB)).filter(function (x) { return plain(x) === k; })[0]; return '<option value="' + esc(n) + '">'; }).join("");
     var td = document.getElementById("today"); if (td) td.textContent = dlong(iso(new Date()));
-    var tabs = [["oggi", data.active ? "In corso" : "Schede"], ["schede", "Modifica"], ["progressi", "Progressi"]];
-    var ico = { oggi: '<path d="M6.5 6.5v11M17.5 6.5v11M3.5 9v6M20.5 9v6M6.5 12h11"/>', schede: '<path d="M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16v4z"/>', progressi: '<path d="M4 19V5M4 19h16M8 15l3-4 3 2 5-6"/>' };
+    var tabs = [["oggi", data.active ? "In corso" : "Schede"], ["schede", "Modifica"], ["progressi", "Progressi"], ["video", "Video"]];
+    var ico = { oggi: '<path d="M6.5 6.5v11M17.5 6.5v11M3.5 9v6M20.5 9v6M6.5 12h11"/>', schede: '<path d="M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16v4z"/>', progressi: '<path d="M4 19V5M4 19h16M8 15l3-4 3 2 5-6"/>', video: '<rect x="3" y="6" width="13" height="12" rx="3"/><path d="m16 10 5-3v10l-5-3z"/>' };
     document.getElementById("tabs").innerHTML = tabs.map(function (t) { return '<button class="tab" role="tab" data-k="tab-' + t[0] + '" aria-selected="' + (S.tab === t[0]) + '"><svg viewBox="0 0 24 24" aria-hidden="true">' + ico[t[0]] + '</svg>' + t[1] + '</button>'; }).join("");
-    document.getElementById("view").innerHTML = S.tab === "oggi" ? viewOggi() : S.tab === "schede" ? viewSchede() : viewProgressi();
+    document.getElementById("view").innerHTML = S.tab === "oggi" ? viewOggi() : S.tab === "schede" ? viewSchede() : S.tab === "video" ? viewVideo() : viewProgressi();
     renderBar();
   }
 
@@ -598,6 +664,8 @@ details summary { cursor: pointer; font-weight: 600; min-height: 40px; display: 
     if (k === "delno") { S.cdel = ""; return render(); }
     if (k === "sumx") { S.summary = null; return render(); }
     if (k === "free") return startWorkout(null);
+    if (k.indexOf("vdel-") === 0) { S.cdel = "v-" + k.slice(5); return render(); }
+    if (k.indexOf("vyes-") === 0) return vDel(k.slice(5));
     if (/^tm-\d+$/.test(k)) return startRest(Number(k.slice(3)));
     if (k.indexOf("open-") === 0) { var oid = k.slice(5); S.open = S.open === oid ? "" : oid; return render(); }
     if (k.indexOf("same-") === 0) { var sp = k.slice(5).split("-"), spl = data.plans.filter(function (x) { return x.id === sp[0]; })[0]; if (spl && spl.ex[sp[1]]) { var sl = lastOf(spl.ex[sp[1]].name, ""); if (sl) logLoad(sp[0], Number(sp[1]), String(topKg(sl.sets))); } return; }
@@ -669,6 +737,7 @@ details summary { cursor: pointer; font-weight: 600; min-height: 40px; display: 
   });
   document.addEventListener("change", function (ev) {
     if (ev.target.id === "exsel") { S.ex = ev.target.value; render(); }
+    else if (ev.target.getAttribute && ev.target.getAttribute("data-f") === "vid") { var vf = ev.target.files && ev.target.files[0]; if (vf) { S.cdel = ""; vSave(plain(ev.target.getAttribute("data-n")), ev.target.getAttribute("data-n"), vf); } }
     else if (ev.target.getAttribute && ev.target.getAttribute("data-f") === "load") logLoad(ev.target.getAttribute("data-p"), Number(ev.target.getAttribute("data-i")), ev.target.value);
   });
   document.addEventListener("keydown", function (ev) {
@@ -689,6 +758,8 @@ details summary { cursor: pointer; font-weight: 600; min-height: 40px; display: 
   }, 1000);
 
   if (data.active && data.active.date !== iso(new Date())) { finishWorkout(); if (S.summary && S.summary.empty) S.summary = null; }
+  try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); } catch (e) {}
+  vLoad();
   render();
 })();
 </script>
