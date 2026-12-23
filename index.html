@@ -119,6 +119,8 @@ h2 { font-size: 1.5rem; text-transform: uppercase; line-height: 1.1; }
 .chk[aria-pressed="true"] { background: var(--good); border-color: var(--good); color: #fff; }
 .chk[aria-pressed="true"] svg { opacity: 1; }
 .hint { font-size: 0.8rem; color: var(--muted); }
+.card.tmr { gap: 10px; }
+.tmb { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .card.acc { padding: 0; overflow: hidden; gap: 0; }
 .acch { all: unset; box-sizing: border-box; width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 18px 20px; cursor: pointer; min-height: 64px; -webkit-tap-highlight-color: transparent; }
 .acch h2 { margin: 0 0 2px; }
@@ -377,6 +379,13 @@ details summary { cursor: pointer; font-weight: 600; min-height: 40px; display: 
     S.summary = { id: w.id, prs: prs };
     touch(wkey(w)); touch("active"); render();
   }
+  function beep() {
+    try {
+      var AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
+      var c = new AC(), t = c.currentTime;
+      [0, 0.28, 0.56].forEach(function (d) { var o = c.createOscillator(), g = c.createGain(); o.frequency.value = 880; o.connect(g); g.connect(c.destination); g.gain.setValueAtTime(0.0001, t + d); g.gain.exponentialRampToValueAtTime(0.3, t + d + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, t + d + 0.22); o.start(t + d); o.stop(t + d + 0.25); });
+    } catch (e) {}
+  }
   function startRest(sec) {
     sec = sec || restSec;
     S.rest = { end: Date.now() + sec * 1000, total: sec, done: false };
@@ -428,6 +437,7 @@ details summary { cursor: pointer; font-weight: 600; min-height: 40px; display: 
     if (!data.plans.length) h += '<section class="card"><h2>Le mie schede</h2>';
     if (!data.plans.length) h += '<p class="muted" style="margin:0">Non hai ancora nessuna scheda. Creane una con i tuoi esercizi oppure parti con un allenamento libero.</p><div class="btns"><button class="btn acc" data-k="tab-schede">Crea la prima scheda</button></div>';
     if (!data.plans.length) h += '</section>';
+    h += '<section class="card tmr"><div><span class="kick">Timer recupero</span></div><div class="tmb"><button class="btn acc" data-k="tm-60">1 min</button><button class="btn acc" data-k="tm-120">2 min</button></div></section>';
     data.plans.forEach(function (p) {
       var tw = todayW(p.id), done = tw ? tw.ex.length : 0;
       var op = S.open === p.id;
@@ -559,7 +569,7 @@ details summary { cursor: pointer; font-weight: 600; min-height: 40px; display: 
 
   function renderBar() {
     var bar = document.getElementById("restBar");
-    if (!S.rest || !data.active) { bar.hidden = true; bar.innerHTML = ""; return; }
+    if (!S.rest) { bar.hidden = true; bar.innerHTML = ""; return; }
     var left = Math.ceil((S.rest.end - Date.now()) / 1000);
     bar.hidden = false;
     var pct = Math.max(0, Math.min(100, (S.rest.end - Date.now()) / (S.rest.total * 10)));
@@ -588,6 +598,7 @@ details summary { cursor: pointer; font-weight: 600; min-height: 40px; display: 
     if (k === "delno") { S.cdel = ""; return render(); }
     if (k === "sumx") { S.summary = null; return render(); }
     if (k === "free") return startWorkout(null);
+    if (/^tm-\d+$/.test(k)) return startRest(Number(k.slice(3)));
     if (k.indexOf("open-") === 0) { var oid = k.slice(5); S.open = S.open === oid ? "" : oid; return render(); }
     if (k.indexOf("same-") === 0) { var sp = k.slice(5).split("-"), spl = data.plans.filter(function (x) { return x.id === sp[0]; })[0]; if (spl && spl.ex[sp[1]]) { var sl = lastOf(spl.ex[sp[1]].name, ""); if (sl) logLoad(sp[0], Number(sp[1]), String(topKg(sl.sets))); } return; }
     if (k.indexOf("go-") === 0) { var pl = data.plans.filter(function (p) { return p.id === k.slice(3); })[0]; if (pl) startWorkout(pl); return; }
@@ -669,11 +680,11 @@ details summary { cursor: pointer; font-weight: 600; min-height: 40px; display: 
   setInterval(function () {
     var w = data.active;
     if (w && S.tab === "oggi") { var el = document.getElementById("wtime"); if (el) el.textContent = hms((Date.now() - w.start) / 1000); }
-    if (S.rest && w) {
+    if (S.rest) {
       var left = Math.ceil((S.rest.end - Date.now()) / 1000), rt = document.getElementById("restT");
       if (rt) rt.textContent = left > 0 ? mmss(left) : "Via!";
       var rp = document.getElementById("restP"); if (rp) rp.style.width = Math.max(0, Math.min(100, (S.rest.end - Date.now()) / (S.rest.total * 10))) + "%";
-      if (left <= 0 && !S.rest.done) { S.rest.done = true; try { if (navigator.vibrate) navigator.vibrate([250, 120, 250]); } catch (e) {} setTimeout(function () { if (S.rest && S.rest.done) { S.rest = null; renderBar(); } }, 6000); }
+      if (left <= 0 && !S.rest.done) { S.rest.done = true; try { if (navigator.vibrate) navigator.vibrate([250, 120, 250]); } catch (e) {} beep(); setTimeout(function () { if (S.rest && S.rest.done) { S.rest = null; renderBar(); } }, 6000); }
     }
   }, 1000);
 
