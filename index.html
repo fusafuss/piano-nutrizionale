@@ -119,6 +119,21 @@ h2 { font-size: 1.5rem; text-transform: uppercase; line-height: 1.1; }
 .chk[aria-pressed="true"] { background: var(--good); border-color: var(--good); color: #fff; }
 .chk[aria-pressed="true"] svg { opacity: 1; }
 .hint { font-size: 0.8rem; color: var(--muted); }
+.gtx { color: var(--good); } .wtx { color: var(--warn); }
+.pxl { display: flex; flex-direction: column; gap: 12px; }
+.px { background: var(--surface2); border: 1px solid var(--line); border-radius: 20px; padding: 14px; display: flex; flex-direction: column; gap: 10px; --tc: var(--muted); }
+.px.up { --tc: var(--good); } .px.down { --tc: var(--warn); } .px.new { --tc: var(--accent); }
+.pxh { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.pxh b { overflow-wrap: anywhere; }
+.bars { display: flex; align-items: flex-end; gap: 8px; min-height: 120px; }
+.bc { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 4px; }
+.bv { font-size: .74rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+.bc.last .bv { font-size: .9rem; }
+.bl { font-size: .66rem; color: var(--muted); white-space: nowrap; }
+.bb { width: 100%; max-width: 40px; border-radius: 8px 8px 4px 4px; background: var(--muted); opacity: .55; }
+.bb.up { background: var(--good); } .bb.down { background: var(--warn); }
+.bc.last .bb { opacity: 1; }
+.pm { font-size: .88rem; color: var(--tc); font-weight: 600; }
 .fig { width: 100%; height: auto; display: block; }
 .fs { fill: none; stroke-linecap: round; stroke-linejoin: round; }
 .fs.b { stroke: var(--ink); stroke-width: 9; } .fs.l { stroke: var(--ink); stroke-width: 6; } .fs.far { stroke: var(--muted); stroke-width: 6; } .fs.hl { stroke: var(--accent); }
@@ -791,30 +806,24 @@ function figPanel(key) { var e = ILL[key]; return '<div class="fpn"><div class="
   function viewProgressi() {
     var list = finished(), h = "";
     if (!list.length) return '<section class="card"><h2>Progressi</h2><p class="muted" style="margin:0">Qui vedrai come migliori. Segna il carico di un esercizio e compare tutto qui.</p></section>';
-    var now = Date.now(), d7 = 0, d30 = 0;
-    list.forEach(function (w) { var age = (now - w.end) / 86400000; if (age <= 30) d30++; if (age <= 7) d7++; });
-    h += '<section class="card"><div class="grid2"><div><div class="big">' + d7 + '</div><div class="muted">' + (d7 === 1 ? "allenamento" : "allenamenti") + ' negli ultimi 7 giorni</div></div><div><div class="big">' + d30 + '</div><div class="muted">negli ultimi 30 giorni</div></div></div></section>';
-    var items = progNames();
-    if (items.length) {
-      h += '<section class="card"><div><h2>I tuoi esercizi</h2><div class="muted">Tocca un esercizio per vedere come stai migliorando.</div></div><div class="pl">';
-      items.forEach(function (it, idx) {
-        var hs = it.hs, first = hs[0], last = hs[hs.length - 1], d = last.kg - first.kg, t = hs.length >= 2 ? trend(d) : "new", open = plain(S.ex) === plain(it.n);
-        h += '<div class="pi ' + t + (open ? " open" : "") + '"><button class="ph" data-k="pex-' + idx + '" aria-expanded="' + open + '"><div class="pn"><b>' + esc(it.n) + '</b><span class="muted">Ultimo: ' + r1(last.kg) + ' kg · ' + dshort(last.date) + '</span></div>' + spark(hs.slice(-8).map(function (x) { return x.kg; })) + '<span class="bd">' + (t === "new" ? "Nuovo" : trendLbl(d)) + '</span></button>';
-        if (open) {
-          var pr = hs.reduce(function (m, x) { return x.kg > m.kg ? x : m; }, hs[0]), best1 = hs.reduce(function (m, x) { return x.e1 > m.e1 ? x : m; }, hs[0]), prev = hs.length >= 2 ? hs[hs.length - 2] : null;
-          h += '<div class="pd"><div class="grid2"><div><span class="muted">Adesso</span><div class="big">' + r1(last.kg) + ' kg</div><span class="muted">' + last.reps + ' ripetizioni</span></div><div><span class="muted">Record</span><div class="big">' + r1(pr.kg) + ' kg</div><span class="muted">' + dshort(pr.date) + '</span></div></div>' +
-            (hs.length >= 2 ? '<div class="sum ' + t + '"><b>' + (t === "up" ? "Stai migliorando 💪" : t === "down" ? "Carico più basso di quando hai iniziato" : "Carico stabile") + '</b><span>Dal ' + dshort(first.date) + ': ' + r1(first.kg) + ' → ' + r1(last.kg) + ' kg (' + (d > 0 ? "+" : d < 0 ? "−" : "") + r1(Math.abs(d)) + ' kg)</span></div>' + chartSvg(hs.map(function (x) { return { date: x.date, kg: x.kg }; })) + '<div class="muted">Il peso più alto usato in ogni allenamento.</div>' :
-              '<div class="sum"><b>Primo carico segnato</b><span>Dopo la prossima volta vedrai il grafico e se stai migliorando.</span></div>') +
-            '<div class="tl"><div class="muted">Ultime volte</div>' + hs.slice(-6).reverse().map(function (x, j, arr) {
-              var pv = arr[j + 1], dd = pv ? x.kg - pv.kg : 0;
-              return '<div class="tr"><span>' + dshort(x.date) + '</span><b>' + r1(x.kg) + ' kg × ' + x.reps + '</b><span class="ar ' + (pv ? trend(dd) : "same") + '">' + (pv ? (dd > 0.04 ? "↑" : dd < -0.04 ? "↓" : "=") : "") + '</span></div>';
-            }).join("") + '</div>' +
-            '<div class="muted sm">Peso massimo stimato per 1 ripetizione: circa ' + r1(best1.e1) + ' kg (è una stima).</div></div>';
-        }
-        h += '</div>';
-      });
-      h += '</div></section>';
+    h += '<section class="card"><div class="muted">Come leggere: ogni barra è un allenamento, più è alta più peso hai usato. <b class="gtx">Verde</b> = più di prima, <b class="wtx">giallo</b> = meno, grigio = uguale.</div></section>';
+    var shown = {};
+    function exCard(n) {
+      var hs = history(n), k = plain(n); shown[k] = 1;
+      if (!hs.length) return '<div class="px"><div class="pxh"><b>' + esc(n) + '</b><span class="muted">Nessun carico segnato</span></div></div>';
+      var first = hs[0], last = hs[hs.length - 1], d = last.kg - first.kg, t = hs.length >= 2 ? trend(d) : "new", rec = hs.slice(-6), mx = Math.max.apply(null, rec.map(function (x) { return x.kg; })) || 1;
+      var bars = rec.map(function (x, i) {
+        var pv = i > 0 ? rec[i - 1] : (hs.length > rec.length ? hs[hs.length - rec.length - 1] : null), c = pv ? trend(x.kg - pv.kg) : "same", isl = i === rec.length - 1;
+        return '<div class="bc' + (isl ? " last" : "") + '"><span class="bv">' + r1(x.kg) + '</span><div class="bb ' + c + '" style="height:' + Math.round(14 + 66 * x.kg / mx) + 'px"></div><span class="bl">' + dshort(x.date) + '</span></div>';
+      }).join("");
+      var msg = hs.length < 2 ? "Primo carico segnato. Alla prossima vedrai se migliori." : t === "up" ? "Stai migliorando: da " + r1(first.kg) + " a " + r1(last.kg) + " kg (+" + r1(d) + ")" : t === "down" ? "Peso più basso di quando hai iniziato: da " + r1(first.kg) + " a " + r1(last.kg) + " kg" : "Peso stabile a " + r1(last.kg) + " kg";
+      return '<div class="px ' + t + '"><div class="pxh"><b>' + esc(n) + '</b><span class="bd">' + (t === "new" ? "Nuovo" : trendLbl(d)) + '</span></div><div class="bars">' + bars + '</div><div class="pm">' + msg + '</div></div>';
     }
+    data.plans.forEach(function (pl) {
+      h += '<section class="card"><h2>' + esc(pl.name) + '</h2><div class="pxl">' + pl.ex.map(function (e) { return plain(e.name) in shown ? "" : exCard(e.name); }).join("") + '</div></section>';
+    });
+    var others = allNames().filter(function (n) { return !(plain(n) in shown); });
+    if (others.length) h += '<section class="card"><h2>Altri esercizi</h2><div class="pxl">' + others.map(exCard).join("") + '</div></section>';
     h += '<section class="card"><h2>Storico</h2>';
     list.slice(0, 60).forEach(function (w) {
       var open = S.hist === w.id;
