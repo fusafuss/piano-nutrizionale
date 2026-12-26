@@ -119,6 +119,16 @@ h2 { font-size: 1.5rem; text-transform: uppercase; line-height: 1.1; }
 .chk[aria-pressed="true"] { background: var(--good); border-color: var(--good); color: #fff; }
 .chk[aria-pressed="true"] svg { opacity: 1; }
 .hint { font-size: 0.8rem; color: var(--muted); }
+.calh { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.calh h2 { margin: 0; text-transform: capitalize; text-align: center; flex: 1; }
+.calh .pill { min-width: 44px; justify-content: center; font-size: 1.2rem; }
+.calg { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; }
+.cw { text-align: center; font-size: .72rem; font-weight: 700; color: var(--muted); padding: 2px 0; }
+.cd { all: unset; box-sizing: border-box; aspect-ratio: 1; display: flex; align-items: center; justify-content: center; border-radius: 50%; font-size: .88rem; font-variant-numeric: tabular-nums; cursor: pointer; background: var(--surface2); -webkit-tap-highlight-color: transparent; }
+.cd.out { background: none; pointer-events: none; }
+.cd.fut { color: var(--muted); opacity: .45; }
+.cd.on { background: linear-gradient(135deg, var(--accent2, #ff9a4d), var(--accent)); color: #1a0f05; font-weight: 800; box-shadow: 0 4px 12px rgba(255,122,41,.35); }
+.cd.today { outline: 2px solid var(--ink); outline-offset: 2px; }
 .gtx { color: var(--good); } .wtx { color: var(--warn); }
 .pxl { display: flex; flex-direction: column; gap: 12px; }
 .px { background: var(--surface2); border: 1px solid var(--line); border-radius: 20px; padding: 14px; display: flex; flex-direction: column; gap: 10px; --tc: var(--muted); }
@@ -293,7 +303,7 @@ details summary { cursor: pointer; font-weight: 600; min-height: 40px; display: 
   var restSec = 90;
   try { var rs = Number(localStorage.getItem(RKEY)); if (rs >= 15 && rs <= 600) restSec = rs; } catch (e) {}
 
-  var S = { tab: "oggi", edit: null, cdel: "", hist: "", ex: "", summary: null, rest: null, addName: "", open: "", ill: "", vurl: {}, vname: {}, vbusy: "" };
+  var S = { tab: "oggi", edit: null, cdel: "", hist: "", ex: "", summary: null, rest: null, addName: "", open: "", cal: 0, ill: "", vurl: {}, vname: {}, vbusy: "" };
   var dirty = migrated ? { plans: 1 } : {}, col = null, chain = Promise.resolve(), flushTimer = null, seeded = false;
 
   function saveLocal() { try { localStorage.setItem(KEY, JSON.stringify(data)); } catch (e) {} }
@@ -362,7 +372,8 @@ details summary { cursor: pointer; font-weight: 600; min-height: 40px; display: 
   function wVol(w) { return w.ex.reduce(function (a, e) { return a + exVol(e); }, 0); }
   function wSets(w) { return w.ex.reduce(function (a, e) { return a + e.sets.filter(function (s) { return s.done; }).length; }, 0); }
   function e1rm(kg, reps) { return reps <= 1 ? kg : kg * (1 + reps / 30); }
-  function finished() { return Object.keys(data.workouts).map(function (k) { return data.workouts[k]; }).sort(function (a, b) { return b.end - a.end; }); }
+  function isVisit(w) { return w.planId === "visit"; }
+  function finished() { return Object.keys(data.workouts).map(function (k) { return data.workouts[k]; }).filter(function (w) { return !isVisit(w); }).sort(function (a, b) { return b.end - a.end; }); }
   function lastOf(name, beforeId) {
     var n = plain(name), list = finished();
     for (var i = 0; i < list.length; i++) {
@@ -629,6 +640,8 @@ function figPanel(key) { var e = ILL[key]; return '<div class="fpn"><div class="
     if (!data.plans.length) h += '<section class="card"><h2>Le mie schede</h2>';
     if (!data.plans.length) h += '<p class="muted" style="margin:0">Non hai ancora nessuna scheda. Creane una con i tuoi esercizi oppure parti con un allenamento libero.</p><div class="btns"><button class="btn acc" data-k="tab-schede">Crea la prima scheda</button></div>';
     if (!data.plans.length) h += '</section>';
+    var vm = visitMap(), vt = vm[iso(new Date())], wk = weekCount(vm, mondayOf(new Date()));
+    h += '<section class="card"><div class="row"><div><span class="kick">Accesso in palestra</span><div class="muted">' + wk + (wk === 1 ? " accesso" : " accessi") + ' questa settimana</div></div></div>' + (vt ? '<div class="okk" style="font-size:1rem">✓ Oggi sei in palestra</div>' + (vt.auto ? "" : '<button class="btn" data-k="visit-today">Togli</button>') : '<button class="btn acc" data-k="visit-today">Sono in palestra</button>') + '</section>';
     h += '<section class="card tmr"><div><span class="kick">Timer recupero</span></div><div class="tmb"><button class="btn acc" data-k="tm-60">1 min</button><button class="btn acc" data-k="tm-120">2 min</button></div></section>';
     data.plans.forEach(function (p) {
       var tw = todayW(p.id), done = tw ? tw.ex.length : 0;
@@ -803,9 +816,45 @@ function figPanel(key) { var e = ILL[key]; return '<div class="fpn"><div class="
     return allNames().map(function (n) { var hs = history(n); return { n: n, hs: hs, last: hs[hs.length - 1] ? hs[hs.length - 1].date : "" }; })
       .sort(function (a, b) { return a.last < b.last ? 1 : a.last > b.last ? -1 : 0; });
   }
+  /* ---------- accessi in palestra e calendario ---------- */
+  function visitMap() {
+    var m = {};
+    Object.keys(data.workouts).forEach(function (k) { var w = data.workouts[k]; if (isVisit(w)) { if (!m[w.date]) m[w.date] = { auto: false, id: w.id }; } else m[w.date] = { auto: true, id: w.id }; });
+    return m;
+  }
+  function toggleVisit(d) {
+    var m = visitMap(), v = m[d];
+    if (v && v.auto) { setStatus("Questo giorno ha un allenamento registrato"); return; }
+    if (v) { delete data.workouts[v.id]; touch("w-" + v.id); setStatus("Accesso tolto"); }
+    else { var t = parseIso(d).getTime() + 12 * 3600000, w = normW({ id: uid(), date: d, name: "Accesso", planId: "visit", start: t, end: t, ex: [] }); data.workouts[w.id] = w; touch(wkey(w)); setStatus("Accesso segnato"); }
+    render();
+  }
+  function weekCount(m, mon) { var c = 0; for (var i = 0; i < 7; i++) { var x = new Date(mon); x.setDate(x.getDate() + i); if (m[iso(x)]) c++; } return c; }
+  function viewCal() {
+    var m = visitMap(), today = new Date(), ti = iso(today), base = new Date(today.getFullYear(), today.getMonth() + S.cal, 1);
+    var mon = mondayOf(today), thisWeek = weekCount(m, mon), tot = 0;
+    for (var i = 1; i <= 8; i++) { var wm = new Date(mon); wm.setDate(wm.getDate() - 7 * i); tot += weekCount(m, wm); }
+    var avg = tot / 8, first = new Date(base.getFullYear(), base.getMonth(), 1), start = mondayOf(first), cells = "", month = 0, ym = base.getMonth();
+    var days = new Date(base.getFullYear(), base.getMonth() + 1, 0).getDate();
+    for (var dd = 1; dd <= days; dd++) if (m[iso(new Date(base.getFullYear(), ym, dd))]) month++;
+    var cur = new Date(start);
+    while (cur <= new Date(base.getFullYear(), ym, days) || cur.getDay() !== 1) {
+      var id = iso(cur), inM = cur.getMonth() === ym, v = m[id], fut = id > ti;
+      cells += '<button class="cd' + (inM ? "" : " out") + (v ? " on" : "") + (id === ti ? " today" : "") + (fut ? " fut" : "") + '" data-k="day-' + id + '" aria-label="' + id + (v ? ", in palestra" : "") + '">' + (inM ? cur.getDate() : "") + '</button>';
+      cur.setDate(cur.getDate() + 1);
+      if (cells.length > 20000) break;
+    }
+    var title = base.toLocaleDateString("it-IT", { month: "long", year: "numeric" });
+    var tv = m[ti];
+    return '<section class="card"><div class="calh"><button class="pill sm" data-k="cal-prev" aria-label="Mese prima">‹</button><h2>' + esc(title) + '</h2><button class="pill sm" data-k="cal-next" aria-label="Mese dopo">›</button></div>' +
+      '<div class="calg">' + ["L", "M", "M", "G", "V", "S", "D"].map(function (x) { return '<span class="cw">' + x + '</span>'; }).join("") + cells + '</div>' +
+      '<div class="muted sm">Ogni cerchio arancione è un giorno in cui sei andata in palestra. Tocca un giorno per segnarlo o toglierlo.</div>' +
+      '<div class="grid2"><div><div class="big">' + thisWeek + '</div><div class="muted">accessi questa settimana</div></div><div><div class="big">' + String(Math.round(avg * 10) / 10).replace(".", ",") + '</div><div class="muted">a settimana (ultime 8)</div></div></div>' +
+      '<div class="muted">' + month + (month === 1 ? " accesso" : " accessi") + ' in questo mese</div></section>';
+  }
   function viewProgressi() {
-    var list = finished(), h = "";
-    if (!list.length) return '<section class="card"><h2>Progressi</h2><p class="muted" style="margin:0">Qui vedrai come migliori. Segna il carico di un esercizio e compare tutto qui.</p></section>';
+    var list = finished(), h = viewCal();
+    if (!list.length) return h + '<section class="card"><h2>Progressi</h2><p class="muted" style="margin:0">Qui vedrai come migliori. Segna il carico di un esercizio e compare tutto qui.</p></section>';
     h += '<section class="card"><div class="muted">Come leggere: ogni barra è un allenamento, più è alta più peso hai usato. <b class="gtx">Verde</b> = più di prima, <b class="wtx">giallo</b> = meno, grigio = uguale.</div></section>';
     var shown = {};
     function exCard(n) {
@@ -868,6 +917,10 @@ function figPanel(key) { var e = ILL[key]; return '<div class="fpn"><div class="
     if (k === "delno") { S.cdel = ""; return render(); }
     if (k === "sumx") { S.summary = null; return render(); }
     if (k === "free") return startWorkout(null);
+    if (k === "visit-today") return toggleVisit(iso(new Date()));
+    if (k === "cal-prev") { S.cal--; return render(); }
+    if (k === "cal-next") { if (S.cal < 0) S.cal++; return render(); }
+    if (k.indexOf("day-") === 0) { var dk = k.slice(4); if (dk > iso(new Date())) return setStatus("Non puoi segnare un giorno futuro"); return toggleVisit(dk); }
     if (k.indexOf("ill-") === 0) { var iv = k.slice(4); S.ill = S.ill === iv ? "" : iv; return render(); }
     if (k.indexOf("pex-") === 0) { var pit = progNames()[Number(k.slice(4))]; if (pit) S.ex = plain(S.ex) === plain(pit.n) ? "-" : pit.n; return render(); }
     if (k.indexOf("vdel-") === 0) { S.cdel = "v-" + k.slice(5); return render(); }
