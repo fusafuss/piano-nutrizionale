@@ -119,6 +119,14 @@ h2 { font-size: 1.5rem; text-transform: uppercase; line-height: 1.1; }
 .chk[aria-pressed="true"] { background: var(--good); border-color: var(--good); color: #fff; }
 .chk[aria-pressed="true"] svg { opacity: 1; }
 .hint { font-size: 0.8rem; color: var(--muted); }
+.wstrip { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; }
+.wd { all: unset; box-sizing: border-box; display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 8px 0; border-radius: 16px; background: var(--surface2); cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.wd .wl { font-size: .72rem; font-weight: 700; color: var(--muted); }
+.wd .wc { width: 34px; height: 34px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-weight: 800; font-size: .95rem; background: var(--surface); }
+.wd.fut { opacity: .5; }
+.wd.today { outline: 2px solid var(--ink); outline-offset: 1px; }
+.wd.on { background: color-mix(in srgb, var(--good) 16%, transparent); }
+.wd.on .wc { background: var(--good); color: #052e16; font-size: 1.15rem; }
 .calh { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 .calh h2 { margin: 0; text-transform: capitalize; text-align: center; flex: 1; }
 .calh .pill { min-width: 44px; justify-content: center; font-size: 1.2rem; }
@@ -640,8 +648,12 @@ function figPanel(key) { var e = ILL[key]; return '<div class="fpn"><div class="
     if (!data.plans.length) h += '<section class="card"><h2>Le mie schede</h2>';
     if (!data.plans.length) h += '<p class="muted" style="margin:0">Non hai ancora nessuna scheda. Creane una con i tuoi esercizi oppure parti con un allenamento libero.</p><div class="btns"><button class="btn acc" data-k="tab-schede">Crea la prima scheda</button></div>';
     if (!data.plans.length) h += '</section>';
-    var vm = visitMap(), vt = vm[iso(new Date())], wk = weekCount(vm, mondayOf(new Date()));
-    h += '<section class="card"><div class="row"><div><span class="kick">Accesso in palestra</span><div class="muted">' + wk + (wk === 1 ? " accesso" : " accessi") + ' questa settimana</div></div></div>' + (vt ? '<div class="okk" style="font-size:1rem">✓ Oggi sei in palestra</div>' + (vt.auto ? "" : '<button class="btn" data-k="visit-today">Togli</button>') : '<button class="btn acc" data-k="visit-today">Sono in palestra</button>') + '</section>';
+    var vm = visitMap(), todayIso = iso(new Date()), vt = vm[todayIso], mon0 = mondayOf(new Date()), wk = weekCount(vm, mon0), strip = "";
+    ["L", "M", "M", "G", "V", "S", "D"].forEach(function (lbl, i) {
+      var dx = new Date(mon0); dx.setDate(dx.getDate() + i); var id = iso(dx), v = vm[id];
+      strip += '<button class="wd' + (v ? " on" : "") + (id === todayIso ? " today" : "") + (id > todayIso ? " fut" : "") + '" data-k="day-' + id + '" aria-label="' + id + (v ? ", in palestra" : "") + '"><span class="wl">' + lbl + '</span><span class="wc">' + (v ? "✓" : dx.getDate()) + '</span></button>';
+    });
+    h += '<section class="card"><div><span class="kick">Questa settimana</span><h2>' + wk + (wk === 1 ? " accesso" : " accessi") + ' in palestra</h2></div><div class="wstrip">' + strip + '</div>' + (vt ? "" : '<button class="btn acc" data-k="visit-today">Sono in palestra</button>') + '</section>';
     h += '<section class="card tmr"><div><span class="kick">Timer recupero</span></div><div class="tmb"><button class="btn acc" data-k="tm-60">1 min</button><button class="btn acc" data-k="tm-120">2 min</button></div></section>';
     data.plans.forEach(function (p) {
       var tw = todayW(p.id), done = tw ? tw.ex.length : 0;
