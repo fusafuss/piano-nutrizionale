@@ -119,6 +119,20 @@ h2 { font-size: 1.5rem; text-transform: uppercase; line-height: 1.1; }
 .chk[aria-pressed="true"] { background: var(--good); border-color: var(--good); color: #fff; }
 .chk[aria-pressed="true"] svg { opacity: 1; }
 .hint { font-size: 0.8rem; color: var(--muted); }
+.fig { width: 100%; height: auto; display: block; }
+.fs { fill: none; stroke-linecap: round; stroke-linejoin: round; }
+.fs.b { stroke: var(--ink); stroke-width: 9; } .fs.l { stroke: var(--ink); stroke-width: 6; } .fs.far { stroke: var(--muted); stroke-width: 6; } .fs.hl { stroke: var(--accent); }
+.fh { fill: var(--surface); stroke: var(--ink); stroke-width: 3; }
+.ftl { fill: var(--accent); stroke: var(--ink); stroke-width: 2; }
+.fgd, .fbn { fill: none; stroke: var(--muted); stroke-width: 2.5; stroke-linecap: round; } .fbn { stroke-width: 5; opacity: .55; }
+.fcb { fill: none; stroke: var(--muted); stroke-width: 1.5; stroke-dasharray: 3 3; }
+.li { align-items: flex-start; flex-wrap: wrap; }
+.li .t { flex: 1 1 0; min-width: 0; }
+.fpn { flex: 1 0 100%; }
+.fth { all: unset; box-sizing: border-box; flex: none; width: 84px; display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 6px 6px 8px; margin-left: auto; background: var(--surface2); border: 1px solid var(--line); border-radius: 14px; cursor: pointer; font-size: .68rem; font-weight: 700; color: var(--muted); -webkit-tap-highlight-color: transparent; }
+.fth.on { border-color: var(--accent); color: var(--accent); }
+.fpn { margin-top: 12px; background: var(--surface2); border: 1px solid var(--line); border-radius: 16px; padding: 12px; display: flex; flex-direction: column; gap: 6px; }
+.fbig { background: var(--surface); border-radius: 12px; padding: 6px; }
 .pl { display: flex; flex-direction: column; gap: 10px; }
 .pi { background: var(--surface2); border: 1px solid var(--line); border-radius: 20px; overflow: hidden; --tc: var(--muted); }
 .pi.up { --tc: var(--good); } .pi.down { --tc: var(--warn); } .pi.new { --tc: var(--accent); }
@@ -264,7 +278,7 @@ details summary { cursor: pointer; font-weight: 600; min-height: 40px; display: 
   var restSec = 90;
   try { var rs = Number(localStorage.getItem(RKEY)); if (rs >= 15 && rs <= 600) restSec = rs; } catch (e) {}
 
-  var S = { tab: "oggi", edit: null, cdel: "", hist: "", ex: "", summary: null, rest: null, addName: "", open: "", vurl: {}, vname: {}, vbusy: "" };
+  var S = { tab: "oggi", edit: null, cdel: "", hist: "", ex: "", summary: null, rest: null, addName: "", open: "", ill: "", vurl: {}, vname: {}, vbusy: "" };
   var dirty = migrated ? { plans: 1 } : {}, col = null, chain = Promise.resolve(), flushTimer = null, seeded = false;
 
   function saveLocal() { try { localStorage.setItem(KEY, JSON.stringify(data)); } catch (e) {} }
@@ -442,6 +456,145 @@ details summary { cursor: pointer; font-weight: 600; min-height: 40px; display: 
     }
     w.end = Date.now(); touch(wkey(w)); setStatus(kg ? "Carico salvato" : "Carico tolto"); render();
   }
+  /* ---------- illustrazioni degli esercizi ---------- */
+var REDUCED=false;try{REDUCED=window.matchMedia("(prefers-reduced-motion: reduce)").matches}catch(x){}
+var SEG={to:58,ua:32,fa:30,th:42,sh:42,ft:14,nk:15};
+/* angoli in gradi: 0 = verso il basso, 90 = avanti (destra), 180 = verso l'alto.
+   A e B = [busto, braccio, avambraccio, coscia, gamba, coscia2, gamba2, piede]; vista "f" = frontale [braccio, avambraccio] */
+var ILL={
+"Panca piana con bilanciere":{an:"hip",pr:["bench"],g:1,tl:"bar",hl:"a",A:[-90,180,180,110,5],B:[-90,60,180,110,5],m:"Petto, spalle, tricipiti",t:"Scapole strette e piedi saldi a terra. Porta il bilanciere al petto con controllo e spingi senza inarcare troppo la schiena."},
+"Panca inclinata con manubri":{an:"hip",pr:["bench"],g:1,tl:"db",hl:"a",A:[-135,180,180,95,10],B:[-135,55,180,95,10],m:"Petto alto, spalle, tricipiti",t:"Panca a circa 30-45 gradi. Scendi fino a sentire lo stiramento del petto e spingi i manubri sopra le spalle."},
+"Croci ai cavi":{v:"f",tl:"db",hl:"a",A:[80,100],B:[25,-25],m:"Petto",t:"Gomiti leggermente piegati e fermi. Porta le mani davanti al petto stringendo i pettorali, poi torna lentamente."},
+"Chest press":{an:"hip",pr:["bench"],g:1,tl:"db",hl:"a",A:[188,90,90,92,5],B:[188,-60,90,92,5],m:"Petto, tricipiti, spalle",t:"Schiena appoggiata, maniglie all'altezza del petto. Spingi in avanti senza bloccare del tutto i gomiti."},
+"Piegamenti":{an:"ankle",g:1,hl:"a",A:[109.8,0,0,289.8,289.8],B:[98,-60,54,278,278],m:"Petto, tricipiti, core",t:"Corpo in linea retta dalla testa ai talloni. Scendi finché il petto sfiora il pavimento e risali spingendo."},
+"Dip alle parallele":{an:"hand",pr:["handbar"],hl:"a",A:[172,0,0,15,-50],B:[150,-70,10,20,-50],m:"Petto basso, tricipiti, spalle",t:"Busto in avanti per lavorare sul petto, più dritto per i tricipiti. Scendi fino a gomiti piegati a circa 90 gradi."},
+"Trazioni alla sbarra":{an:"hand",pr:["hangbar"],hl:"a",A:[180,180,180,0,0],B:[180,20,180,0,-40],m:"Dorsali, bicipiti, avambracci",t:"Parti a braccia tese e porta il mento sopra la sbarra tirando i gomiti verso i fianchi. Scendi in modo controllato."},
+"Lat machine":{an:"hip",pr:["bench"],g:1,tl:"bar",hl:"a",A:[190,172,172,85,5],B:[190,20,165,85,5],m:"Dorsali, bicipiti",t:"Tira la barra verso la parte alta del petto, gomiti verso il basso. Non dondolare il busto."},
+"Rematore con bilanciere":{an:"ankle",g:1,tl:"bar",hl:"a",A:[135,0,0,25,-15],B:[135,-70,0,25,-15],m:"Dorsali, trapezi, bicipiti",t:"Schiena piatta e busto inclinato. Tira il bilanciere verso l'addome, stringi le scapole e scendi con controllo."},
+"Pulley basso":{an:"hip",pr:["bench"],g:1,tl:"db",hl:"a",A:[160,90,90,80,100],B:[190,-75,90,80,100],m:"Dorsali, romboidi, bicipiti",t:"Busto stabile. Tira la maniglia verso l'addome con i gomiti vicini al corpo e stringi le scapole a fine corsa."},
+"Rematore con manubrio":{an:"ankle",g:1,tl:"db",hl:"a",A:[105,0,0,15,-10],B:[105,-95,0,15,-10],m:"Dorsali, romboidi, bicipiti",t:"Una mano e un ginocchio sulla panca, schiena piatta. Porta il manubrio verso l'anca e scendi lentamente."},
+"Stacco da terra":{an:"ankle",g:1,tl:"bar",hl:"lt",A:[125,0,0,60,-15],B:[180,0,0,0,0],m:"Glutei, femorali, schiena, trapezi",t:"Bilanciere vicino alle gambe, schiena neutra. Spingi con le gambe e porta il bacino in avanti fino a stare dritto."},
+"Squat":{an:"ankle",g:1,tl:"bar",hl:"l",A:[180,-30,150,0,0],B:[140,-30,150,80,-35],m:"Quadricipiti, glutei, core",t:"Ginocchia in linea con i piedi, schiena neutra. Scendi almeno fino alla parallela e risali spingendo sui talloni."},
+"Leg press":{an:"hip",pr:["bench","plat"],hl:"l",A:[-120,20,80,110,112],B:[-120,20,80,170,90],m:"Quadricipiti, glutei",t:"Schiena e bacino appoggiati. Scendi finché le ginocchia sono a circa 90 gradi e spingi senza bloccarle."},
+"Affondi":{an:"ankle",g:1,tl:"db",hl:"l",A:[180,0,0,0,0,0,0],B:[180,0,0,80,0,-25,-95],m:"Quadricipiti, glutei",t:"Passo lungo e busto dritto. Scendi con il ginocchio posteriore verso il pavimento e spingi sul piede davanti per risalire."},
+"Leg extension":{an:"hip",pr:["bench"],g:1,hl:"l",A:[185,20,70,88,0],B:[185,20,70,88,88],m:"Quadricipiti",t:"Schiena appoggiata. Estendi le gambe fino quasi in linea, fermati un istante e scendi lentamente."},
+"Leg curl":{an:"hip",pr:["bench"],br:60,hl:"l",A:[-90,10,10,90,90],B:[-90,10,10,90,200],m:"Femorali",t:"Bacino ben appoggiato. Porta i talloni verso i glutei e torna giù lentamente, senza sollevare il bacino."},
+"Stacco rumeno":{an:"ankle",g:1,tl:"bar",hl:"lt",A:[180,0,0,5,-5],B:[105,0,0,25,-15],m:"Femorali, glutei, bassa schiena",t:"Ginocchia appena flesse e schiena piatta. Porta il bacino indietro facendo scendere il bilanciere lungo le gambe."},
+"Calf in piedi":{an:"toe",g:1,tl:"db",hl:"l",A:[180,0,0,0,0,null,null,90],B:[180,0,0,0,0,null,null,55],m:"Polpacci",t:"Sali sulle punte il più in alto possibile, fermati un secondo e scendi fino allo stiramento completo."},
+"Hip thrust":{an:"ankle",g:1,pr:["bench@sh"],tl:"bar@hip",hl:"l",A:[-125,90,90,140,20],B:[-98,90,90,100,5],m:"Glutei, femorali",t:"Parte alta della schiena sulla panca. Spingi il bacino in alto fino a tronco e cosce in linea e stringi i glutei."},
+"Military press":{an:"ankle",g:1,tl:"bar",hl:"a",A:[180,40,200,0,0],B:[180,175,178,0,0],m:"Spalle, tricipiti, core",t:"Addome e glutei contratti. Spingi il bilanciere sopra la testa senza inarcare la schiena e scendi alle clavicole."},
+"Alzate laterali":{v:"f",tl:"db",hl:"a",A:[6,12],B:[88,92],m:"Spalle (deltoide laterale)",t:"Gomiti appena piegati. Alza i manubri ai lati fino all'altezza delle spalle, senza slanci, e scendi piano."},
+"Alzate posteriori":{v:"f",tl:"db",hl:"a",A:[4,10],B:[84,90],m:"Spalle posteriori, trapezi",t:"Busto inclinato in avanti e schiena piatta. Apri le braccia ai lati stringendo le scapole."},
+"Arnold press":{an:"ankle",g:1,tl:"db",hl:"a",A:[180,15,165,0,0],B:[180,175,178,0,0],m:"Spalle, tricipiti",t:"Parti con i palmi verso di te davanti al petto e ruota mentre spingi sopra la testa. Scendi con lo stesso movimento."},
+"Face pull":{an:"ankle",g:1,tl:"db",cb:"fwd",hl:"a",A:[185,90,90,0,0],B:[185,70,200,0,0],m:"Spalle posteriori, trapezi, cuffia dei rotatori",t:"Corda all'altezza del viso. Tira verso la fronte aprendo i gomiti e stringendo le scapole."},
+"Curl con bilanciere":{an:"ankle",g:1,tl:"bar",hl:"a",A:[180,0,0,0,0],B:[180,8,160,0,0],m:"Bicipiti",t:"Gomiti fermi lungo i fianchi. Porta il bilanciere alle spalle senza dondolare e scendi lentamente."},
+"Curl a martello":{an:"ankle",g:1,tl:"db",hl:"a",A:[180,0,0,0,0],B:[180,8,160,0,0],m:"Bicipiti, brachiale, avambracci",t:"Presa neutra, palmi uno verso l'altro. Gomiti fermi, solleva i manubri e scendi con controllo."},
+"French press":{an:"hip",pr:["bench"],g:1,tl:"bar",hl:"a",A:[-90,180,180,110,5],B:[-90,185,-75,110,5],m:"Tricipiti",t:"Gomiti puntati al soffitto e fermi. Piega solo gli avambracci portando il peso verso la fronte e poi estendi."},
+"Pushdown ai cavi":{an:"ankle",g:1,tl:"db",cb:"up",hl:"a",A:[180,0,125,0,0],B:[180,0,0,0,0],m:"Tricipiti",t:"Gomiti attaccati ai fianchi. Spingi la maniglia verso il basso fino a estendere le braccia e risali piano."},
+"Curl ai cavi":{an:"ankle",g:1,tl:"db",cb:"low",hl:"a",A:[180,0,0,0,0],B:[180,8,160,0,0],m:"Bicipiti",t:"Cavo basso e gomiti fermi. Fletti le braccia portando la maniglia alle spalle e torna lentamente."},
+"Plank":{an:"ankle",g:1,hl:"t",A:[97.3,0,90,277.3,277.3],B:[97.3,0,90,277.3,277.3],m:"Addome, core, spalle",t:"Gomiti sotto le spalle e corpo in linea retta. Contrai addome e glutei e mantieni la posizione respirando."},
+"Crunch":{an:"hip",pr:["bench"],g:1,hl:"t",A:[-90,90,90,130,20],B:[-125,90,90,130,20],m:"Addominali",t:"Lombi appoggiati a terra. Solleva spalle e petto contraendo l'addome, senza tirare il collo."},
+"Sollevamento gambe":{an:"hip",pr:["bench"],br:90,hl:"l",A:[-90,90,90,90,90],B:[-90,90,90,180,180],m:"Addominali bassi, flessori dell'anca",t:"Lombi a contatto con il pavimento. Solleva le gambe fino alla verticale e scendi senza appoggiarle."},
+"Ab wheel":{an:"knee",g:1,tl:"wheel",hl:"t",A:[110,10,10,0,-95],B:[95,77,77,-80,-95],m:"Addome, spalle, dorsali",t:"Addome contratto. Allunga il busto in avanti finché riesci a tenere la schiena neutra e poi torna indietro."},
+"Russian twist":{an:"hip",tl:"db",hl:"t",A:[205,60,100,115,115],B:[205,40,60,115,115],m:"Obliqui, addome",t:"Busto inclinato indietro e schiena dritta. Ruota il tronco da un lato all'altro portando il peso accanto ai fianchi."}
+};
+var BOX={};
+function dr(a){var r=a*Math.PI/180;return [Math.sin(r),Math.cos(r)]}
+function ad(p,a,l){var d=dr(a);return [p[0]+d[0]*l,p[1]+d[1]*l]}
+function lp(A,B,t){return A.map(function(v,i){return v==null||B[i]==null?v:v+(B[i]-v)*t})}
+function jS(e,t){
+  var q=lp(e.A,e.B,t),hip=[0,0],sh=ad(hip,q[0],SEG.to),J={hip:hip,sh:sh,head:ad(sh,q[0],SEG.nk)};
+  J.el=ad(sh,q[1],SEG.ua);J.hd=ad(J.el,q[2],SEG.fa);
+  J.kn=ad(hip,q[3],SEG.th);J.an=ad(J.kn,q[4],SEG.sh);J.to=ad(J.an,q[7]!=null?q[7]:q[4]+90,SEG.ft);
+  if(q[5]!=null){J.kn2=ad(hip,q[5],SEG.th);J.an2=ad(J.kn2,q[6],SEG.sh);J.to2=ad(J.an2,q[6]+90,SEG.ft)}
+  var a=J[e.an==="ankle"?"an":e.an==="hand"?"hd":e.an==="toe"?"to":e.an==="knee"?"kn":"hip"],o={q:q};
+  for(var k in J)o[k]=[J[k][0]-a[0],J[k][1]-a[1]];
+  return o;
+}
+function jF(e,t){
+  var q=lp(e.A,e.B,t),o={head:[0,-16],shL:[-18,0],shR:[18,0],hip:[0,58],anL:[-12,142],anR:[12,142]},r=Math.PI/180;
+  [[-1,"L"],[1,"R"]].forEach(function(s){var g=s[0],el=[18*g+g*SEG.ua*Math.sin(q[0]*r),SEG.ua*Math.cos(q[0]*r)];o["el"+s[1]]=el;o["hd"+s[1]]=[el[0]+g*SEG.fa*Math.sin(q[1]*r),el[1]+SEG.fa*Math.cos(q[1]*r)]});
+  return o;
+}
+function figBox(name){
+  if(BOX[name])return BOX[name];
+  var e=ILL[name],f=e.v==="f",x0=1e9,y0=1e9,x1=-1e9,y1=-1e9,gy=-1e9;
+  function P(p,r){r=r||0;if(p[0]-r<x0)x0=p[0]-r;if(p[0]+r>x1)x1=p[0]+r;if(p[1]-r<y0)y0=p[1]-r;if(p[1]+r>y1)y1=p[1]+r}
+  for(var i=0;i<=4;i++){
+    var J=f?jF(e,i/4):jS(e,i/4);
+    for(var k in J){if(k!=="q")P(J[k],k==="head"?10:5)}
+    if(f)gy=142;else{gy=Math.max(gy,J.to[1]);if(J.to2)gy=Math.max(gy,J.to2[1])}
+  }
+  if(!f&&e.pr&&e.pr.indexOf("bench")>=0){var J0=jS(e,0);P([J0.hip[0]+(e.br||16),J0.hip[1]+12]);P([J0.sh[0]-14,J0.sh[1]+10])}
+  if(e.cb==="up")y0-=14;
+  if(e.cb==="fwd")x1+=80;
+  if(e.g||f)P([x0,gy+3]);
+  var pad=14,w=x1-x0+2*pad,h=y1-y0+2*pad,cx=(x0+x1)/2,cy=(y0+y1)/2;
+  if(w/h<1.25)w=h*1.25;else if(w/h>1.9)h=w/1.9;
+  return BOX[name]={vb:(cx-w/2).toFixed(1)+" "+(cy-h/2).toFixed(1)+" "+w.toFixed(1)+" "+h.toFixed(1),x0:x0,x1:x1,y0:y0,y1:y1,gy:gy};
+}
+function fp(p){return p[0].toFixed(1)+" "+p[1].toFixed(1)}
+function ln(a,b,c){return '<path class="'+c+'" d="M'+fp(a)+" L"+fp(b)+'"/>'}
+function fpl(pts,c){return '<path class="fs '+c+'" d="M'+pts.map(fp).join(" L")+'"/>'}
+function tool(k,p){if(!k)return"";var r=k.indexOf("bar")===0?6:k==="wheel"?8:4.5;return '<circle class="ftl" cx="'+p[0].toFixed(1)+'" cy="'+p[1].toFixed(1)+'" r="'+r+'"/>'}
+function figParts(name,t){
+  var e=ILL[name],b=figBox(name),hl=e.hl||"",s="",H=function(c){return hl.indexOf(c)>=0?" hl":""};
+  var gnd=ln([b.x0-6,b.gy+1],[b.x1+6,b.gy+1],"fgd");
+  if(e.v==="f"){
+    var F=jF(e,t);
+    s+=gnd+fpl([[-8,58],F.anL],"l"+H("l"))+fpl([[8,58],F.anR],"l"+H("l"))+fpl([F.shL,F.shR],"b")+fpl([[0,0],F.hip],"b"+H("t"));
+    s+=fpl([F.shL,F.elL,F.hdL],"l"+H("a"))+fpl([F.shR,F.elR,F.hdR],"l"+H("a"));
+    s+='<circle class="fh" cx="0" cy="-16" r="9"/>'+tool(e.tl,F.hdL)+tool(e.tl,F.hdR);
+    return s;
+  }
+  var J=jS(e,t),J0=jS(e,0),d0=dr(e.A[0]),o=[d0[1]*9,-d0[0]*9];
+  if(e.g)s+=gnd;
+  (e.pr||[]).forEach(function(p){
+    if(p==="bench"){var a=[J0.hip[0]+o[0],J0.hip[1]+o[1]];s+=ln(a,[J0.sh[0]+o[0]+d0[0]*16,J0.sh[1]+o[1]+d0[1]*16],"fbn")+ln(a,[J0.hip[0]+(e.br||16),a[1]],"fbn")}
+    else if(p==="bench@sh")s+=ln([J0.sh[0]-24,J0.sh[1]+9],[J0.sh[0]+10,J0.sh[1]+9],"fbn");
+    else if(p==="handbar")s+=ln([J.hd[0]-14,J.hd[1]],[J.hd[0]+14,J.hd[1]],"fbn");
+    else if(p==="hangbar")s+=ln([J.hd[0]-26,J.hd[1]],[J.hd[0]+26,J.hd[1]],"fbn");
+    else if(p==="plat"){var dd=dr(J.q[4]),pp=[dd[1],-dd[0]],c=[J.an[0]+dd[0]*10,J.an[1]+dd[1]*10];s+=ln([c[0]-pp[0]*28,c[1]-pp[1]*28],[c[0]+pp[0]*28,c[1]+pp[1]*28],"fbn")}
+  });
+  if(e.cb==="up")s+=ln(J.hd,[J.hd[0],b.y0-6],"fcb");
+  if(e.cb==="low")s+=ln(J.hd,[J.hd[0]-26,b.gy],"fcb");
+  if(e.cb==="fwd")s+=ln(J.hd,[b.x1-4,J.hd[1]],"fcb");
+  if(J.kn2)s+=fpl([J.hip,J.kn2,J.an2,J.to2],"far");
+  s+=fpl([J.hip,J.kn,J.an,J.to],"l"+H("l"))+fpl([J.hip,J.sh],"b"+H("t"))+fpl([J.sh,J.el,J.hd],"l"+H("a"));
+  s+='<circle class="fh" cx="'+J.head[0].toFixed(1)+'" cy="'+J.head[1].toFixed(1)+'" r="9"/>';
+  s+=tool(e.tl,e.tl==="bar@hip"?J.hip:J.hd);
+  return s;
+}
+function figSVG(name,mode){var b=figBox(name);return '<svg class="fig" viewBox="'+b.vb+'" data-ex="'+esc(name)+'" data-mode="'+mode+'" role="img" aria-label="Illustrazione dell\'esercizio '+esc(name)+'"><g></g></svg>'}
+function drawFigs(now){
+  var els=document.querySelectorAll("svg.fig");
+  for(var i=0;i<els.length;i++){
+    var s=els[i],m=s.getAttribute("data-mode"),t=m==="A"?0:m==="B"?1:(1-Math.cos(2*Math.PI*((now%2800)/2800)))/2,k=m+(m==="anim"?Math.round(t*50):"");
+    if(s._k===k)continue;s._k=k;s.firstChild.innerHTML=figParts(s.getAttribute("data-ex"),t);
+  }
+}
+function figLoop(now){drawFigs(now);requestAnimationFrame(figLoop)}
+ILL["Hyperextension"]={an:"hip",g:0,hl:"t",A:[40,100,200,-45,-45],B:[135,100,200,-45,-45],m:"Lombari, glutei, femorali",t:"Bacino appoggiato al cuscino e piedi bloccati. Scendi con la schiena dritta e risali fino a essere in linea, senza inarcare troppo."};
+ILL["Curl con manubri"]={an:"ankle",g:1,tl:"db",hl:"a",A:[180,0,0,0,0],B:[180,8,160,0,0],m:"Bicipiti",t:"Gomiti fermi lungo i fianchi. Solleva i manubri girando il palmo verso l'alto e scendi lentamente."};
+ILL["Deadbug"]={an:"hip",g:1,hl:"t",A:[-90,180,180,180,90,180,90],B:[-90,-80,-80,90,90,180,90],m:"Addome profondo, core",t:"Schiena schiacciata a terra. Allunga lentamente braccio e gamba opposti senza inarcare i lombi, poi torna al centro e cambia lato."};
+var ALIAS = [
+  [/pressa|leg press/, "Leg press"], [/lat (triangolo|machine)|^lat\b/, "Lat machine"], [/hyperext|iperest/, "Hyperextension"],
+  [/rowing|rematore.*manubr/, "Rematore con manubrio"], [/rematore/, "Rematore con bilanciere"], [/alzate lat/, "Alzate laterali"], [/alzate post/, "Alzate posteriori"],
+  [/affond/, "Affondi"], [/curl.*martello/, "Curl a martello"], [/curl.*(bilanc|ez)/, "Curl con bilanciere"], [/curl.*cav/, "Curl ai cavi"], [/curl.*manubr|^curl/, "Curl con manubri"],
+  [/leg extension/, "Leg extension"], [/leg curl/, "Leg curl"], [/push ?down/, "Pushdown ai cavi"], [/stacco rumeno/, "Stacco rumeno"], [/stacco/, "Stacco da terra"],
+  [/pulley/, "Pulley basso"], [/ponte|hip thrust/, "Hip thrust"], [/lento avanti|military|shoulder press/, "Military press"], [/dead ?bug/, "Deadbug"],
+  [/panca piana/, "Panca piana con bilanciere"], [/panca inclinata/, "Panca inclinata con manubri"], [/croci/, "Croci ai cavi"], [/chest press/, "Chest press"],
+  [/piegamenti|push-?up/, "Piegamenti"], [/\bdip/, "Dip alle parallele"], [/trazion/, "Trazioni alla sbarra"], [/squat/, "Squat"], [/calf|polpacc/, "Calf in piedi"],
+  [/arnold/, "Arnold press"], [/face pull/, "Face pull"], [/french/, "French press"], [/plank/, "Plank"], [/crunch/, "Crunch"], [/sollevamento gambe/, "Sollevamento gambe"],
+  [/ab wheel/, "Ab wheel"], [/russian/, "Russian twist"]
+];
+function illKey(name) {
+  var n = plain(name); if (ILL[name]) return name;
+  for (var i = 0; i < ALIAS.length; i++) if (ALIAS[i][0].test(n) && ILL[ALIAS[i][1]]) return ALIAS[i][1];
+  return "";
+}
+function figPanel(key) { var e = ILL[key]; return '<div class="fpn"><div class="fbig">' + figSVG(key, REDUCED ? "A" : "anim") + '</div><b>' + esc(e.m) + '</b><span class="muted">' + esc(e.t) + '</span></div>'; }
+
   function exLabel() { return '<div class="muted">Esercizi suggeriti si aprono scrivendo; puoi anche inserirne uno tuo.</div>'; }
 
   function viewOggi() {
@@ -471,9 +624,10 @@ details summary { cursor: pointer; font-weight: 600; min-height: 40px; display: 
           var te = tw ? tw.ex.filter(function (x) { return plain(x.name) === plain(e.name); })[0] : null;
           var cur = te && te.sets.length ? topKg(te.sets) : 0, l = lastOf(e.name, tw ? tw.id : ""), lk = l ? topKg(l.sets) : 0, id = "ld-" + p.id + "-" + i;
           var hint = te ? '<span class="okk">✓ Segnato oggi</span>' : (l ? '<span class="muted">Ultima volta: ' + r1(lk) + ' kg · ' + dshort(l.date) + '</span>' : '<span class="muted">Prima volta</span>');
+          var ik = illKey(e.name), iid = p.id + "-" + i, iop = S.ill === iid;
           return '<div class="li"><span class="num">' + (i + 1) + '</span><div class="t"><b>' + esc(e.name) + '</b><span class="muted">' + esc(e.note || (e.sets + "x" + e.reps)) + '</span>' + ((e.heavy || rest) ? '<span class="tags">' + (e.heavy ? '<span class="tg hot">Carico alto</span>' : "") + (rest ? '<span class="tg">' + rest + '</span>' : "") + '</span>' : "") +
             '<div class="ld"><label class="lb" for="' + id + '">Carico (kg)</label><div class="ldr"><input class="field" id="' + id + '" inputmode="decimal" autocomplete="off" data-f="load" data-p="' + esc(p.id) + '" data-i="' + i + '" value="' + (cur ? String(cur).replace(".", ",") : "") + '" placeholder="' + (lk ? r1(lk) : "kg") + '">' +
-            (lk && !cur ? '<button class="pill sm" data-k="same-' + esc(p.id) + '-' + i + '">Come l\'ultima</button>' : "") + '</div>' + hint + '</div></div></div>';
+            (lk && !cur ? '<button class="pill sm" data-k="same-' + esc(p.id) + '-' + i + '">Come l\'ultima</button>' : "") + '</div>' + hint + '</div></div>' + (ik ? '<button class="fth' + (iop ? " on" : "") + '" data-k="ill-' + esc(iid) + '" aria-label="Come si fa: ' + esc(e.name) + '">' + figSVG(ik, REDUCED ? "A" : "anim") + '<span>Come si fa</span></button>' : "") + (iop && ik ? figPanel(ik) : "") + '</div>';
         }).join("")) + (op ? '</div>' : '') + '</section>';
     });
     h += '<section class="card"><button class="btn" data-k="free">Allenamento libero</button></section>';
@@ -705,6 +859,7 @@ details summary { cursor: pointer; font-weight: 600; min-height: 40px; display: 
     if (k === "delno") { S.cdel = ""; return render(); }
     if (k === "sumx") { S.summary = null; return render(); }
     if (k === "free") return startWorkout(null);
+    if (k.indexOf("ill-") === 0) { var iv = k.slice(4); S.ill = S.ill === iv ? "" : iv; return render(); }
     if (k.indexOf("pex-") === 0) { var pit = progNames()[Number(k.slice(4))]; if (pit) S.ex = plain(S.ex) === plain(pit.n) ? "-" : pit.n; return render(); }
     if (k.indexOf("vdel-") === 0) { S.cdel = "v-" + k.slice(5); return render(); }
     if (k.indexOf("vyes-") === 0) return vDel(k.slice(5));
@@ -803,6 +958,7 @@ details summary { cursor: pointer; font-weight: 600; min-height: 40px; display: 
   try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); } catch (e) {}
   vLoad();
   render();
+  requestAnimationFrame(figLoop);
 })();
 </script>
 
