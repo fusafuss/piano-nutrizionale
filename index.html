@@ -469,6 +469,31 @@ details summary { cursor: pointer; font-weight: 600; min-height: 40px; display: 
       [0, 0.28, 0.56].forEach(function (d) { var o = c.createOscillator(), g = c.createGain(); o.frequency.value = 880; o.connect(g); g.connect(c.destination); g.gain.setValueAtTime(0.0001, t + d); g.gain.exponentialRampToValueAtTime(0.3, t + d + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, t + d + 0.22); o.start(t + d); o.stop(t + d + 0.25); });
     } catch (e) {}
   }
+  /* Sveglia del recupero: un audio con silenzio fino allo scadere e poi i bip. La riproduzione continua anche con l'app in secondo piano. */
+  var alarm = null, alarmEnd = 0, alarmOk = false;
+  function alarmWav(sec) {
+    var rate = 8000, pre = Math.round(sec * rate), n = pre + rate * 3, buf = new ArrayBuffer(44 + n), v = new DataView(buf), a = new Uint8Array(buf, 44);
+    function str(o, t) { for (var i = 0; i < t.length; i++) v.setUint8(o + i, t.charCodeAt(i)); }
+    str(0, "RIFF"); v.setUint32(4, 36 + n, true); str(8, "WAVE"); str(12, "fmt "); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
+    v.setUint32(24, rate, true); v.setUint32(28, rate, true); v.setUint16(32, 1, true); v.setUint16(34, 8, true); str(36, "data"); v.setUint32(40, n, true);
+    a.fill(128);
+    for (var i = 0; i < n - pre; i++) if (i % 4000 < 2400) a[pre + i] = i % 8 < 4 ? 250 : 6; /* 6 bip a 1000 Hz */
+    return new Blob([buf], { type: "audio/wav" });
+  }
+  function syncAlarm() {
+    var end = S.rest ? S.rest.end : 0;
+    if (end === alarmEnd) return;
+    alarmEnd = end; alarmOk = false;
+    if (alarm) { alarm.pause(); URL.revokeObjectURL(alarm.src); alarm = null; }
+    var sec = (end - Date.now()) / 1000;
+    if (!end || sec <= 0) return;
+    try {
+      var el = new Audio(URL.createObjectURL(alarmWav(sec)));
+      alarm = el;
+      var pr = el.play();
+      if (pr) pr.then(function () { if (alarm === el) alarmOk = true; }, function () {});
+    } catch (e) {}
+  }
   function startRest(sec) {
     sec = sec || restSec;
     S.rest = { end: Date.now() + sec * 1000, total: sec, done: false };
@@ -918,6 +943,7 @@ function figPanel(key) { var e = ILL[key]; return '<div class="fpn"><div class="
   }
 
   function renderBar() {
+    syncAlarm();
     var bar = document.getElementById("restBar");
     if (!S.rest) { bar.hidden = true; bar.innerHTML = ""; return; }
     var left = Math.ceil((S.rest.end - Date.now()) / 1000);
@@ -1043,7 +1069,7 @@ function figPanel(key) { var e = ILL[key]; return '<div class="fpn"><div class="
       var left = Math.ceil((S.rest.end - Date.now()) / 1000), rt = document.getElementById("restT");
       if (rt) rt.textContent = left > 0 ? mmss(left) : "Via!";
       var rp = document.getElementById("restP"); if (rp) rp.style.width = Math.max(0, Math.min(100, (S.rest.end - Date.now()) / (S.rest.total * 10))) + "%";
-      if (left <= 0 && !S.rest.done) { S.rest.done = true; try { if (navigator.vibrate) navigator.vibrate([250, 120, 250]); } catch (e) {} beep(); setTimeout(function () { if (S.rest && S.rest.done) { S.rest = null; renderBar(); } }, 6000); }
+      if (left <= 0 && !S.rest.done) { S.rest.done = true; try { if (navigator.vibrate) navigator.vibrate([250, 120, 250]); } catch (e) {} if (!alarmOk) beep(); setTimeout(function () { if (S.rest && S.rest.done) { S.rest = null; renderBar(); } }, 6000); }
     }
   }, 1000);
 
