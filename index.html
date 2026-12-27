@@ -290,7 +290,7 @@ details summary { cursor: pointer; font-weight: 600; min-height: 40px; display: 
   var SEED = [
     ["Scheda A", [["Pressa inclinata", 3, 6, "3x6/4", 120, 4, 1], ["Lat triangolo", 3, 6, "3x6/4", 120, 4, 1], ["Hyperextension", 3, 12, "3x12/10", 90, 10, 0], ["Rowing mono", 3, 10, "3x10/8 per lato", 90, 8, 0], ["Alzate laterali manubri", 3, 12, "3x12/10", 90, 10, 0]]],
     ["Scheda B", [["Affondi sul posto focus glutei", 3, 10, "3x10/8 per lato", 90, 8, 0], ["Lat machine", 3, 10, "3x10/8", 90, 8, 0], ["Hyperextension", 3, 12, "3x12/10", 90, 10, 0], ["Curl manubri in piedi", 3, 12, "3x12/10", 90, 10, 0], ["Leg extension", 3, 12, "3x12/10", 90, 10, 0], ["Push down sbarra ez", 3, 12, "3x12/10", 90, 10, 0]]],
-    ["Scheda C", [["Stacco rumeno manubri", 3, 10, "3x10/8", 90, 8, 0], ["Pulley", 3, 10, "3x10/8", 90, 8, 0], ["Abductor machine", 3, 15, "3x15", 90], ["Lento avanti manubri p 80°", 3, 10, "3x10/8", 90, 8, 0], ["Hip thrust", 3, 15, "3x15", 90], ["Deadbug (lento)", 3, 8, "3x8 per lato, lento", 60]]]
+    ["Scheda C", [["Stacco rumeno manubri", 3, 10, "3x10/8", 90, 8, 0], ["Pulley", 3, 10, "3x10/8", 90, 8, 0], ["Hip thrust", 3, 15, "3x15", 90], ["Abductor machine", 3, 15, "3x15", 90], ["Lento avanti manubri p 80°", 3, 10, "3x10/8", 90, 8, 0], ["Deadbug (lento)", 3, 8, "3x8 per lato, lento", 60]]]
   ];
   try {
     if (!data.plans.length && !Object.keys(data.workouts).length && !data.active && !localStorage.getItem("palestra-seed-v1")) {
@@ -317,6 +317,20 @@ details summary { cursor: pointer; font-weight: 600; min-height: 40px; display: 
       }); });
       if (swapped) { localStorage.setItem(KEY, JSON.stringify(data)); migrated = true; }
       localStorage.setItem("palestra-abductor-v1", "1");
+    }
+  } catch (e) {}
+  /* Scheda C: Hip thrust subito prima di Abductor machine, anche nelle schede già salvate. */
+  try {
+    if (!localStorage.getItem("palestra-ordine-v1")) {
+      data.plans.forEach(function (pl) {
+        var at = function (re) { for (var i = 0; i < pl.ex.length; i++) if (re.test(pl.ex[i].name)) return i; return -1; };
+        var h = at(/^hip thrust$/i), b = at(/^abductor machine$/i);
+        if (h < 0 || b < 0 || h === b - 1) return;
+        var x = pl.ex.splice(h, 1)[0];
+        pl.ex.splice(at(/^abductor machine$/i), 0, x);
+        localStorage.setItem(KEY, JSON.stringify(data)); migrated = true;
+      });
+      localStorage.setItem("palestra-ordine-v1", "1");
     }
   } catch (e) {}
   var restSec = 90;
