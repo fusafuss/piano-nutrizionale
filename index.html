@@ -119,6 +119,18 @@ h2 { font-size: 1.5rem; text-transform: uppercase; line-height: 1.1; }
 .chk[aria-pressed="true"] { background: var(--good); border-color: var(--good); color: #fff; }
 .chk[aria-pressed="true"] svg { opacity: 1; }
 .hint { font-size: 0.8rem; color: var(--muted); }
+.stk { position: sticky; top: 8px; z-index: 14; display: flex; flex-direction: column; gap: 8px; }
+.stk .tabs { position: static; }
+.tt { position: relative; overflow: hidden; display: flex; align-items: center; gap: 8px; padding: 8px 10px 8px 14px; min-height: 56px; border-radius: 20px; border: 1px solid var(--line); background: color-mix(in srgb, var(--surface) 90%, transparent); -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px); box-shadow: var(--shadow); }
+.tt .tl2 { flex: 1; display: flex; align-items: center; gap: 8px; font-weight: 700; color: var(--muted); }
+.tt .btn.sm { min-height: 40px; padding: 6px 16px; width: auto; }
+.tt.run { background: linear-gradient(135deg, var(--accent2, #ff9a4d), var(--accent)); color: #1a0f05; border-color: transparent; }
+.tt.run.done { background: linear-gradient(135deg, #5be08a, #2fc76b); }
+.tt.run b { flex: 1; font-family: var(--font-display); font-size: 1.9rem; line-height: 1; font-variant-numeric: tabular-nums; position: relative; }
+.tt .tp { position: absolute; left: 0; right: 0; bottom: 0; height: 5px; background: rgba(0,0,0,.18); }
+.tt .tp i { display: block; height: 100%; background: rgba(0,0,0,.5); }
+.tt .tbt { display: flex; gap: 6px; position: relative; }
+.tt.run .btn.sm { background: rgba(0,0,0,.16); color: #1a0f05; border-color: transparent; box-shadow: none; padding: 6px 10px; }
 .ntt { display: flex; flex-direction: column; gap: 2px; min-width: 0; } .ntt b { overflow-wrap: anywhere; }
 .nt { --tc: var(--muted); border-left: 5px solid var(--tc); }
 .nt.now { --tc: var(--accent); } .nt.soon { --tc: var(--warn); } .nt.fut { --tc: var(--good); } .nt.past { --tc: var(--muted); }
@@ -237,7 +249,7 @@ details summary { cursor: pointer; font-weight: 600; min-height: 40px; display: 
 <body>
 <div class="wrap">
   <header class="hero head"><span class="logo"><svg viewBox="0 0 512 512" aria-hidden="true"><defs><linearGradient id="lg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffa05c"/><stop offset="1" stop-color="#ff6a1f"/></linearGradient></defs><g fill="url(#lg)"><rect x="196" y="236" width="120" height="40" rx="8"/><rect x="132" y="170" width="44" height="172" rx="12"/><rect x="336" y="170" width="44" height="172" rx="12"/><rect x="92" y="204" width="32" height="104" rx="10"/><rect x="388" y="204" width="32" height="104" rx="10"/></g></svg></span><div class="ttl"><div class="sub" id="today"></div><h1>Il mio allenamento</h1></div></header>
-  <div class="tabs" id="tabs" role="tablist"></div>
+  <div class="stk"><div class="tt idle" id="tmrTop"></div><div class="tabs" id="tabs" role="tablist"></div></div>
   <main id="view" class="stack"></main>
 </div>
 <div class="status" id="status" role="status"></div>
@@ -738,7 +750,6 @@ function figPanel(key) { var e = ILL[key]; return '<div class="fpn"><div class="
       strip += '<button class="wd' + (v ? " on" : "") + (id === todayIso ? " today" : "") + (id > todayIso ? " fut" : "") + '" data-k="day-' + id + '" aria-label="' + id + (v ? ", in palestra" : "") + '"><span class="wl">' + lbl + '</span><span class="wc">' + (v ? "✓" : dx.getDate()) + '</span></button>';
     });
     h += '<section class="card"><div><span class="kick">Questa settimana</span><h2>' + wk + (wk === 1 ? " accesso" : " accessi") + ' in palestra</h2></div><div class="wstrip">' + strip + '</div>' + (vt ? "" : '<button class="btn acc" data-k="visit-today">Sono in palestra</button>') + '</section>';
-    h += '<section class="card tmr"><div><span class="kick">Timer recupero</span></div><div class="tmb"><button class="btn acc" data-k="tm-60">1 min</button><button class="btn acc" data-k="tm-120">2 min</button></div></section>';
     data.plans.forEach(function (p) {
       var tw = todayW(p.id), done = tw ? tw.ex.length : 0;
       var op = S.open === p.id;
@@ -1024,12 +1035,15 @@ function figPanel(key) { var e = ILL[key]; return '<div class="fpn"><div class="
 
   function renderBar() {
     syncAlarm();
-    var bar = document.getElementById("restBar");
-    if (!S.rest) { bar.hidden = true; bar.innerHTML = ""; return; }
-    var left = Math.ceil((S.rest.end - Date.now()) / 1000);
-    bar.hidden = false;
-    var pct = Math.max(0, Math.min(100, (S.rest.end - Date.now()) / (S.rest.total * 10)));
-    bar.innerHTML = '<div class="bp"><i id="restP" style="width:' + pct + '%"></i></div><div class="bi"><div><span class="rl">Recupero</span><b id="restT">' + (left > 0 ? mmss(left) : "Via!") + '</b></div><span class="btns"><button class="btn sm" data-k="rest-m">−15</button><button class="btn sm" data-k="rest-p">+15</button><button class="btn sm" data-k="rest-x">Chiudi</button></span></div>';
+    var el = document.getElementById("tmrTop"), old = document.getElementById("restBar"); if (old) old.hidden = true;
+    if (!S.rest) {
+      el.className = "tt idle";
+      el.innerHTML = '<span class="tl2"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2M9.5 2.5h5"/></svg>Recupero</span><button class="btn sm acc" data-k="tm-60">1 min</button><button class="btn sm acc" data-k="tm-120">2 min</button>';
+      return;
+    }
+    var left = Math.ceil((S.rest.end - Date.now()) / 1000), pct = Math.max(0, Math.min(100, (S.rest.end - Date.now()) / (S.rest.total * 10)));
+    el.className = "tt run" + (left <= 0 ? " done" : "");
+    el.innerHTML = '<div class="tp"><i id="restP" style="width:' + pct + '%"></i></div><b id="restT">' + (left > 0 ? mmss(left) : "Via!") + '</b><span class="tbt"><button class="btn sm" data-k="rest-m">−15</button><button class="btn sm" data-k="rest-p">+15</button><button class="btn sm" data-k="rest-x">Chiudi</button></span>';
   }
 
   function render() {
