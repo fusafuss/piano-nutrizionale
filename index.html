@@ -119,6 +119,13 @@ h2 { font-size: 1.5rem; text-transform: uppercase; line-height: 1.1; }
 .chk[aria-pressed="true"] { background: var(--good); border-color: var(--good); color: #fff; }
 .chk[aria-pressed="true"] svg { opacity: 1; }
 .hint { font-size: 0.8rem; color: var(--muted); }
+.ntt { display: flex; flex-direction: column; gap: 2px; min-width: 0; } .ntt b { overflow-wrap: anywhere; }
+.nt { --tc: var(--muted); border-left: 5px solid var(--tc); }
+.nt.now { --tc: var(--accent); } .nt.soon { --tc: var(--warn); } .nt.fut { --tc: var(--good); } .nt.past { --tc: var(--muted); }
+.nt .bd { color: var(--tc); }
+textarea.field { resize: vertical; }
+.tabs { grid-template-columns: repeat(5, 1fr) !important; }
+.tab { font-size: .66rem !important; flex-direction: column !important; gap: 3px !important; padding: 8px 0 !important; min-width: 0; }
 .wstrip { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; }
 .wd { all: unset; box-sizing: border-box; display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 8px 0; border-radius: 16px; background: var(--surface2); cursor: pointer; -webkit-tap-highlight-color: transparent; }
 .wd .wl { font-size: .72rem; font-weight: 700; color: var(--muted); }
@@ -187,8 +194,6 @@ h2 { font-size: 1.5rem; text-transform: uppercase; line-height: 1.1; }
 .tmb > :only-child { grid-column: 1 / -1; }
 .vid { width: 100%; max-height: 60vh; border-radius: 16px; background: #000; display: block; }
 label.btn { display: flex; align-items: center; justify-content: center; cursor: pointer; }
-.tabs { grid-template-columns: repeat(4, 1fr) !important; }
-.tab { padding: 10px 2px !important; font-size: .78rem; gap: 4px !important; }
 .tab svg { width: 16px !important; height: 16px !important; }
 .card.tmr { gap: 10px; }
 .tmb { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
@@ -277,13 +282,18 @@ details summary { cursor: pointer; font-weight: 600; min-height: 40px; display: 
       e = e || {}; return { id: String(e.id || uid()), name: String(e.name || "Esercizio").slice(0, 80), note: String(e.note || "").slice(0, 60), rest: Math.max(0, Math.min(600, Math.floor(num(e.rest)))), rmin: Math.max(0, Math.min(100, Math.floor(num(e.rmin)))), heavy: !!e.heavy, sets: Math.max(1, Math.min(20, Math.floor(num(e.sets)) || 3)), reps: Math.max(1, Math.min(100, Math.floor(num(e.reps)) || 10)) };
     }) };
   }
+  function normNote(n) {
+    n = n || {};
+    return { id: String(n.id || uid()), title: String(n.title || "Promemoria").slice(0, 80), date: /^\d{4}-\d{2}-\d{2}$/.test(n.date) ? n.date : iso(new Date()), rep: ["", "week", "month", "year"].indexOf(n.rep) >= 0 ? n.rep : "", note: String(n.note || "").slice(0, 300) };
+  }
   var migrated = false;
-  var data = { plans: [], active: null, workouts: {} };
+  var data = { plans: [], active: null, workouts: {}, notes: [] };
   try {
     var raw = JSON.parse(localStorage.getItem(KEY) || "null");
     if (raw) {
       data.plans = (raw.plans || []).map(normPlan);
       data.active = raw.active ? normW(raw.active) : null;
+      data.notes = (raw.notes || []).map(normNote);
       Object.keys(raw.workouts || {}).forEach(function (k) { var w = normW(raw.workouts[k]); data.workouts[w.id] = w; });
     }
   } catch (e) {}
@@ -335,11 +345,18 @@ details summary { cursor: pointer; font-weight: 600; min-height: 40px; display: 
       localStorage.setItem("palestra-ordine-v2", "1");
     }
   } catch (e) {}
+  /* Promemoria iniziale richiesto: fine semaglutide il 27/11/2026 */
+  try {
+    if (!localStorage.getItem("palestra-info-seed-v1")) {
+      data.notes.push(normNote({ id: uid(), title: "Fine semaglutide", date: "2026-11-27", rep: "", note: "" }));
+      localStorage.setItem(KEY, JSON.stringify(data)); localStorage.setItem("palestra-info-seed-v1", "1"); migrated = true;
+    }
+  } catch (e) {}
   var restSec = 90;
   try { var rs = Number(localStorage.getItem(RKEY)); if (rs >= 15 && rs <= 600) restSec = rs; } catch (e) {}
 
-  var S = { tab: "oggi", edit: null, cdel: "", hist: "", ex: "", summary: null, rest: null, addName: "", open: "", cal: 0, ill: "", vurl: {}, vname: {}, vbusy: "" };
-  var dirty = migrated ? { plans: 1 } : {}, col = null, chain = Promise.resolve(), flushTimer = null, seeded = false;
+  var S = { tab: "oggi", edit: null, cdel: "", hist: "", ex: "", summary: null, rest: null, addName: "", open: "", cal: 0, ill: "", vurl: {}, vname: {}, vbusy: "", nf: null };
+  var dirty = migrated ? { plans: 1, notes: 1 } : {}, col = null, chain = Promise.resolve(), flushTimer = null, seeded = false;
 
   function saveLocal() { try { localStorage.setItem(KEY, JSON.stringify(data)); } catch (e) {} }
   function setStatus(t) { var el = document.getElementById("status"); el.textContent = t; if (t) setTimeout(function () { if (el.textContent === t) el.textContent = ""; }, 3500); }
@@ -350,6 +367,7 @@ details summary { cursor: pointer; font-weight: 600; min-height: 40px; display: 
       delete dirty[k];
       chain = chain.then(function () {
         if (k === "plans") return col.doc("plans").set({ list: data.plans });
+        if (k === "notes") return col.doc("notes").set({ list: data.notes });
         if (k === "active") return data.active ? col.doc("active").set(data.active) : col.doc("active").delete();
         var w = data.workouts[k.slice(2)];
         return w ? col.doc(k).set(w) : col.doc(k).delete();
@@ -376,6 +394,9 @@ details summary { cursor: pointer; font-weight: 600; min-height: 40px; display: 
           if (d.id === "plans") {
             var pl = (v.list || []).map(normPlan);
             if (JSON.stringify(pl) !== JSON.stringify(data.plans)) { data.plans = pl; changed = true; }
+          } else if (d.id === "notes") {
+            var nn = (v.list || []).map(normNote);
+            if (JSON.stringify(nn) !== JSON.stringify(data.notes)) { data.notes = nn; changed = true; }
           } else if (d.id === "active") {
             var a = normW(v);
             if (JSON.stringify(a) !== JSON.stringify(data.active)) { data.active = a; changed = true; }
@@ -388,6 +409,7 @@ details summary { cursor: pointer; font-weight: 600; min-height: 40px; display: 
           if (!seeded) {
             seeded = true; col = c;
             if (data.plans.length && !seen.plans) dirty.plans = 1;
+            if (data.notes.length && !seen.notes) dirty.notes = 1;
             if (data.active && !seen.active) dirty.active = 1;
             Object.keys(data.workouts).forEach(function (k) { if (!seen["w-" + k]) dirty["w-" + k] = 1; });
             flush();
@@ -924,6 +946,45 @@ function figPanel(key) { var e = ILL[key]; return '<div class="fpn"><div class="
       '<div class="grid2"><div><div class="big">' + thisWeek + '</div><div class="muted">accessi questa settimana</div></div><div><div class="big">' + String(Math.round(avg * 10) / 10).replace(".", ",") + '</div><div class="muted">a settimana (ultime 8)</div></div></div>' +
       '<div class="muted">' + month + (month === 1 ? " accesso" : " accessi") + ' in questo mese</div></section>';
   }
+  /* ---------- info e ricorrenze ---------- */
+  var REPL = { "": "Una volta", week: "Ogni settimana", month: "Ogni mese", year: "Ogni anno" };
+  function nextOcc(n, today) {
+    var d = parseIso(n.date), t = parseIso(today);
+    if (!n.rep || d >= t) return d;
+    var g = 0;
+    while (d < t && g++ < 5000) { if (n.rep === "week") d.setDate(d.getDate() + 7); else if (n.rep === "month") d.setMonth(d.getMonth() + 1); else d.setFullYear(d.getFullYear() + 1); }
+    return d;
+  }
+  function daysFrom(a, b) { return Math.round((a - b) / 86400000); }
+  function noteStatus(n, today) {
+    var t = parseIso(today), nx = nextOcc(n, today), dd = daysFrom(nx, t);
+    if (dd === 0) return { cls: "now", txt: "Oggi", date: iso(nx) };
+    if (dd > 0) return { cls: dd <= 7 ? "soon" : "fut", txt: dd === 1 ? "Domani" : "Tra " + dd + " giorni", date: iso(nx) };
+    var ago = -dd; return { cls: "past", txt: ago === 1 ? "Ieri" : ago + " giorni fa", date: iso(nx), done: true };
+  }
+  function viewInfo() {
+    var today = iso(new Date()), h = '<section class="card"><h2>Info e ricorrenze</h2><p class="muted" style="margin:0">Scadenze, date importanti e promemoria che si ripetono.</p>' + (S.nf ? "" : '<button class="btn acc" data-k="nf-new">+ Aggiungi</button>') + '</section>';
+    if (S.nf) {
+      var f = S.nf;
+      h += '<section class="card"><h2>' + (f.id ? "Modifica" : "Nuovo promemoria") + '</h2>' +
+        '<label class="lb" for="nf-title">Titolo</label><input class="field" id="nf-title" data-f="nf-title" value="' + esc(f.title) + '" placeholder="Es. Controllo, scadenza, compleanno">' +
+        '<label class="lb" for="nf-date">Data</label><input class="field" id="nf-date" type="date" data-f="nf-date" value="' + esc(f.date) + '">' +
+        '<label class="lb" for="nf-rep">Si ripete</label><select class="field" id="nf-rep" data-f="nf-rep">' + Object.keys(REPL).map(function (k) { return '<option value="' + k + '"' + (f.rep === k ? " selected" : "") + '>' + REPL[k] + '</option>'; }).join("") + '</select>' +
+        '<label class="lb" for="nf-note">Note (facoltative)</label><textarea class="field" id="nf-note" data-f="nf-note" rows="3">' + esc(f.note) + '</textarea>' +
+        '<div class="tmb"><button class="btn" data-k="nf-cancel">Annulla</button><button class="btn acc" data-k="nf-save">Salva</button></div></section>';
+    }
+    var list = data.notes.map(function (n) { return { n: n, s: noteStatus(n, today) }; });
+    list.sort(function (a, b) { if (a.s.done !== b.s.done) return a.s.done ? 1 : -1; return a.s.done ? (a.s.date < b.s.date ? 1 : -1) : (a.s.date < b.s.date ? -1 : 1); });
+    if (!list.length && !S.nf) h += '<section class="card"><p class="muted" style="margin:0">Nessun promemoria. Tocca "Aggiungi".</p></section>';
+    list.forEach(function (it) {
+      var n = it.n, s = it.s;
+      h += '<section class="card nt ' + s.cls + '"><div class="row"><div class="ntt"><b>' + esc(n.title) + '</b><span class="muted">' + esc(dlong(s.date)) + ' ' + parseIso(s.date).getFullYear() + (n.rep ? ' · ' + REPL[n.rep].toLowerCase() : '') + '</span></div><span class="bd">' + s.txt + '</span></div>' +
+        (n.note ? '<div class="muted">' + esc(n.note) + '</div>' : '') +
+        '<div class="tmb"><button class="btn" data-k="nf-edit-' + esc(n.id) + '">Modifica</button>' + (S.cdel === "n-" + n.id ? '<button class="btn" data-k="nf-yes-' + esc(n.id) + '" style="color:#ff6b6b">Sì, elimina</button>' : '<button class="btn" data-k="nf-del-' + esc(n.id) + '">Elimina</button>') + '</div></section>';
+    });
+    return h;
+  }
+
   function viewProgressi() {
     var list = finished(), h = viewCal();
     if (!list.length) return h + '<section class="card"><h2>Progressi</h2><p class="muted" style="margin:0">Qui vedrai come migliori. Segna il carico di un esercizio e compare tutto qui.</p></section>';
@@ -973,10 +1034,10 @@ function figPanel(key) { var e = ILL[key]; return '<div class="fpn"><div class="
     allNames().concat(LIB).forEach(function (n) { var k = plain(n); if (!seen[k]) { seen[k] = 1; } });
     dl.innerHTML = Object.keys(seen).map(function (k) { var n = (allNames().concat(LIB)).filter(function (x) { return plain(x) === k; })[0]; return '<option value="' + esc(n) + '">'; }).join("");
     var td = document.getElementById("today"); if (td) td.textContent = dlong(iso(new Date()));
-    var tabs = [["oggi", data.active ? "In corso" : "Schede"], ["schede", "Modifica"], ["progressi", "Progressi"], ["video", "Video"]];
-    var ico = { oggi: '<path d="M6.5 6.5v11M17.5 6.5v11M3.5 9v6M20.5 9v6M6.5 12h11"/>', schede: '<path d="M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16v4z"/>', progressi: '<path d="M4 19V5M4 19h16M8 15l3-4 3 2 5-6"/>', video: '<rect x="3" y="6" width="13" height="12" rx="3"/><path d="m16 10 5-3v10l-5-3z"/>' };
+    var tabs = [["oggi", data.active ? "In corso" : "Schede"], ["schede", "Modifica"], ["progressi", "Progressi"], ["video", "Video"], ["info", "Info"]];
+    var ico = { info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.01"/>', oggi: '<path d="M6.5 6.5v11M17.5 6.5v11M3.5 9v6M20.5 9v6M6.5 12h11"/>', schede: '<path d="M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16v4z"/>', progressi: '<path d="M4 19V5M4 19h16M8 15l3-4 3 2 5-6"/>', video: '<rect x="3" y="6" width="13" height="12" rx="3"/><path d="m16 10 5-3v10l-5-3z"/>' };
     document.getElementById("tabs").innerHTML = tabs.map(function (t) { return '<button class="tab" role="tab" data-k="tab-' + t[0] + '" aria-selected="' + (S.tab === t[0]) + '"><svg viewBox="0 0 24 24" aria-hidden="true">' + ico[t[0]] + '</svg>' + t[1] + '</button>'; }).join("");
-    document.getElementById("view").innerHTML = S.tab === "oggi" ? viewOggi() : S.tab === "schede" ? viewSchede() : S.tab === "video" ? viewVideo() : viewProgressi();
+    document.getElementById("view").innerHTML = S.tab === "oggi" ? viewOggi() : S.tab === "schede" ? viewSchede() : S.tab === "video" ? viewVideo() : S.tab === "info" ? viewInfo() : viewProgressi();
     renderBar();
   }
 
@@ -990,6 +1051,20 @@ function figPanel(key) { var e = ILL[key]; return '<div class="fpn"><div class="
     if (k === "delno") { S.cdel = ""; return render(); }
     if (k === "sumx") { S.summary = null; return render(); }
     if (k === "free") return startWorkout(null);
+    if (k === "nf-new") { S.nf = { id: "", title: "", date: iso(new Date()), rep: "", note: "" }; return render(); }
+    if (k === "nf-cancel") { S.nf = null; return render(); }
+    if (k === "nf-save") {
+      var nf = S.nf; if (!nf) return;
+      if (!String(nf.title).trim()) return setStatus("Scrivi un titolo");
+      if (!nf.date) return setStatus("Scegli una data");
+      var nn = normNote({ id: nf.id || uid(), title: String(nf.title).trim(), date: nf.date, rep: nf.rep, note: nf.note }), ix = -1;
+      data.notes.forEach(function (x, i) { if (x.id === nn.id) ix = i; });
+      if (ix >= 0) data.notes[ix] = nn; else data.notes.push(nn);
+      S.nf = null; touch("notes"); setStatus("Salvato"); return render();
+    }
+    if (k.indexOf("nf-edit-") === 0) { var eid = k.slice(8), en = data.notes.filter(function (x) { return x.id === eid; })[0]; if (en) { S.nf = { id: en.id, title: en.title, date: en.date, rep: en.rep, note: en.note }; window.scrollTo(0, 0); } return render(); }
+    if (k.indexOf("nf-del-") === 0) { S.cdel = "n-" + k.slice(7); return render(); }
+    if (k.indexOf("nf-yes-") === 0) { var did = k.slice(7); data.notes = data.notes.filter(function (x) { return x.id !== did; }); S.cdel = ""; touch("notes"); return render(); }
     if (k === "visit-today") return toggleVisit(iso(new Date()));
     if (k === "cal-prev") { S.cal--; return render(); }
     if (k === "cal-next") { if (S.cal < 0) S.cal++; return render(); }
@@ -1050,6 +1125,7 @@ function figPanel(key) { var e = ILL[key]; return '<div class="fpn"><div class="
   document.addEventListener("input", function (ev) {
     var t = ev.target, f = t.getAttribute && t.getAttribute("data-f");
     if (t.id === "addname" || t.id === "paddname") { S.addName = t.value; return; }
+    if (f && f.indexOf("nf-") === 0) { if (S.nf) S.nf[f.slice(3)] = t.value; return; }
     if (!f || f === "load") return;
     if (f === "kg" || f === "reps") {
       var w = data.active; if (!w) return;
@@ -1069,6 +1145,7 @@ function figPanel(key) { var e = ILL[key]; return '<div class="fpn"><div class="
   });
   document.addEventListener("change", function (ev) {
     if (ev.target.id === "exsel") { S.ex = ev.target.value; render(); }
+    else if (ev.target.getAttribute && (ev.target.getAttribute("data-f") || "").indexOf("nf-") === 0) { if (S.nf) S.nf[ev.target.getAttribute("data-f").slice(3)] = ev.target.value; }
     else if (ev.target.getAttribute && ev.target.getAttribute("data-f") === "vid") { var vf = ev.target.files && ev.target.files[0]; if (vf) { S.cdel = ""; vSave(plain(ev.target.getAttribute("data-n")), ev.target.getAttribute("data-n"), vf); } }
     else if (ev.target.getAttribute && ev.target.getAttribute("data-f") === "load") logLoad(ev.target.getAttribute("data-p"), Number(ev.target.getAttribute("data-i")), ev.target.value);
   });
