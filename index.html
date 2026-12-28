@@ -122,7 +122,9 @@ h2 { font-size: 1.5rem; text-transform: uppercase; line-height: 1.1; }
 .ntt { display: flex; flex-direction: column; gap: 2px; min-width: 0; } .ntt b { overflow-wrap: anywhere; }
 .nt { --tc: var(--muted); border-left: 5px solid var(--tc); }
 .nt.now { --tc: var(--accent); } .nt.soon { --tc: var(--warn); } .nt.fut { --tc: var(--good); } .nt.past { --tc: var(--muted); }
-.nt .bd { color: var(--tc); }
+.cnt { flex: none; display: flex; flex-direction: column; align-items: center; min-width: 62px; padding: 6px 8px; border-radius: 14px; background: color-mix(in srgb, var(--tc) 14%, transparent); color: var(--tc); line-height: 1.05; }
+.cnt b { font-size: 1.35rem; font-variant-numeric: tabular-nums; }
+.cnt span { font-size: .62rem; font-weight: 700; text-align: center; }
 textarea.field { resize: vertical; }
 .tabs { grid-template-columns: repeat(5, 1fr) !important; }
 .tab { font-size: .66rem !important; flex-direction: column !important; gap: 3px !important; padding: 8px 0 !important; min-width: 0; }
@@ -284,7 +286,7 @@ details summary { cursor: pointer; font-weight: 600; min-height: 40px; display: 
   }
   function normNote(n) {
     n = n || {};
-    return { id: String(n.id || uid()), title: String(n.title || "Promemoria").slice(0, 80), date: /^\d{4}-\d{2}-\d{2}$/.test(n.date) ? n.date : iso(new Date()), rep: ["", "week", "month", "year"].indexOf(n.rep) >= 0 ? n.rep : "", note: String(n.note || "").slice(0, 300) };
+    return { id: String(n.id || uid()), title: String(n.title || "Promemoria").slice(0, 80), date: /^\d{4}-\d{2}-\d{2}$/.test(n.date) ? n.date : "", rep: ["", "week", "month", "year"].indexOf(n.rep) >= 0 ? n.rep : "", note: String(n.note || "").slice(0, 300) };
   }
   var migrated = false;
   var data = { plans: [], active: null, workouts: {}, notes: [] };
@@ -957,28 +959,29 @@ function figPanel(key) { var e = ILL[key]; return '<div class="fpn"><div class="
   }
   function daysFrom(a, b) { return Math.round((a - b) / 86400000); }
   function noteStatus(n, today) {
+    if (!n.date) return { cls: "none", none: true };
     var t = parseIso(today), nx = nextOcc(n, today), dd = daysFrom(nx, t);
-    if (dd === 0) return { cls: "now", txt: "Oggi", date: iso(nx) };
-    if (dd > 0) return { cls: dd <= 7 ? "soon" : "fut", txt: dd === 1 ? "Domani" : "Tra " + dd + " giorni", date: iso(nx) };
-    var ago = -dd; return { cls: "past", txt: ago === 1 ? "Ieri" : ago + " giorni fa", date: iso(nx), done: true };
+    if (dd === 0) return { cls: "now", num: "0", lbl: "oggi", date: iso(nx) };
+    if (dd > 0) return { cls: dd <= 7 ? "soon" : "fut", num: String(dd), lbl: dd === 1 ? "giorno" : "giorni", sub: "mancano", date: iso(nx) };
+    var ago = -dd; return { cls: "past", num: String(ago), lbl: ago === 1 ? "giorno" : "giorni", sub: "fa", date: iso(nx), done: true };
   }
   function viewInfo() {
-    var today = iso(new Date()), h = '<section class="card"><h2>Info e ricorrenze</h2><p class="muted" style="margin:0">Scadenze, date importanti e promemoria che si ripetono.</p>' + (S.nf ? "" : '<button class="btn acc" data-k="nf-new">+ Aggiungi</button>') + '</section>';
+    var today = iso(new Date()), h = '<section class="card"><h2>Info e ricorrenze</h2><p class="muted" style="margin:0">Aggiungi date importanti, scadenze o semplici informazioni. Se metti una data, accanto compare il conta giorni.</p>' + (S.nf ? "" : '<button class="btn acc" data-k="nf-new">+ Aggiungi data o informazione</button>') + '</section>';
     if (S.nf) {
       var f = S.nf;
       h += '<section class="card"><h2>' + (f.id ? "Modifica" : "Nuovo promemoria") + '</h2>' +
         '<label class="lb" for="nf-title">Titolo</label><input class="field" id="nf-title" data-f="nf-title" value="' + esc(f.title) + '" placeholder="Es. Controllo, scadenza, compleanno">' +
-        '<label class="lb" for="nf-date">Data</label><input class="field" id="nf-date" type="date" data-f="nf-date" value="' + esc(f.date) + '">' +
+        '<label class="lb" for="nf-date">Data (facoltativa: se la metti compare il conta giorni)</label><input class="field" id="nf-date" type="date" data-f="nf-date" value="' + esc(f.date) + '">' +
         '<label class="lb" for="nf-rep">Si ripete</label><select class="field" id="nf-rep" data-f="nf-rep">' + Object.keys(REPL).map(function (k) { return '<option value="' + k + '"' + (f.rep === k ? " selected" : "") + '>' + REPL[k] + '</option>'; }).join("") + '</select>' +
         '<label class="lb" for="nf-note">Note (facoltative)</label><textarea class="field" id="nf-note" data-f="nf-note" rows="3">' + esc(f.note) + '</textarea>' +
         '<div class="tmb"><button class="btn" data-k="nf-cancel">Annulla</button><button class="btn acc" data-k="nf-save">Salva</button></div></section>';
     }
     var list = data.notes.map(function (n) { return { n: n, s: noteStatus(n, today) }; });
-    list.sort(function (a, b) { if (a.s.done !== b.s.done) return a.s.done ? 1 : -1; return a.s.done ? (a.s.date < b.s.date ? 1 : -1) : (a.s.date < b.s.date ? -1 : 1); });
+    list.sort(function (a, b) { if (a.s.none !== b.s.none) return a.s.none ? 1 : -1; if (a.s.none) return 0; if (a.s.done !== b.s.done) return a.s.done ? 1 : -1; return a.s.done ? (a.s.date < b.s.date ? 1 : -1) : (a.s.date < b.s.date ? -1 : 1); });
     if (!list.length && !S.nf) h += '<section class="card"><p class="muted" style="margin:0">Nessun promemoria. Tocca "Aggiungi".</p></section>';
     list.forEach(function (it) {
       var n = it.n, s = it.s;
-      h += '<section class="card nt ' + s.cls + '"><div class="row"><div class="ntt"><b>' + esc(n.title) + '</b><span class="muted">' + esc(dlong(s.date)) + ' ' + parseIso(s.date).getFullYear() + (n.rep ? ' · ' + REPL[n.rep].toLowerCase() : '') + '</span></div><span class="bd">' + s.txt + '</span></div>' +
+      h += '<section class="card nt ' + s.cls + '"><div class="row"><div class="ntt"><b>' + esc(n.title) + '</b>' + (s.none ? "" : '<span class="muted">' + esc(dlong(s.date)) + ' ' + parseIso(s.date).getFullYear() + (n.rep ? ' · ' + REPL[n.rep].toLowerCase() : '') + '</span>') + '</div>' + (s.none ? "" : '<div class="cnt"><b>' + s.num + '</b><span>' + s.lbl + (s.sub ? " " + s.sub : "") + '</span></div>') + '</div>' +
         (n.note ? '<div class="muted">' + esc(n.note) + '</div>' : '') +
         '<div class="tmb"><button class="btn" data-k="nf-edit-' + esc(n.id) + '">Modifica</button>' + (S.cdel === "n-" + n.id ? '<button class="btn" data-k="nf-yes-' + esc(n.id) + '" style="color:#ff6b6b">Sì, elimina</button>' : '<button class="btn" data-k="nf-del-' + esc(n.id) + '">Elimina</button>') + '</div></section>';
     });
@@ -1051,13 +1054,12 @@ function figPanel(key) { var e = ILL[key]; return '<div class="fpn"><div class="
     if (k === "delno") { S.cdel = ""; return render(); }
     if (k === "sumx") { S.summary = null; return render(); }
     if (k === "free") return startWorkout(null);
-    if (k === "nf-new") { S.nf = { id: "", title: "", date: iso(new Date()), rep: "", note: "" }; return render(); }
+    if (k === "nf-new") { S.nf = { id: "", title: "", date: "", rep: "", note: "" }; return render(); }
     if (k === "nf-cancel") { S.nf = null; return render(); }
     if (k === "nf-save") {
       var nf = S.nf; if (!nf) return;
       if (!String(nf.title).trim()) return setStatus("Scrivi un titolo");
-      if (!nf.date) return setStatus("Scegli una data");
-      var nn = normNote({ id: nf.id || uid(), title: String(nf.title).trim(), date: nf.date, rep: nf.rep, note: nf.note }), ix = -1;
+      var nn = normNote({ id: nf.id || uid(), title: String(nf.title).trim(), date: nf.date, rep: nf.date ? nf.rep : "", note: nf.note }), ix = -1;
       data.notes.forEach(function (x, i) { if (x.id === nn.id) ix = i; });
       if (ix >= 0) data.notes[ix] = nn; else data.notes.push(nn);
       S.nf = null; touch("notes"); setStatus("Salvato"); return render();
