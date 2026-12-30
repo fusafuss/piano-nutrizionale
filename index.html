@@ -1020,7 +1020,7 @@ function figPanel(key) { var e = ILL[key]; return '<div class="fpn"><div class="
     return { weeks: weeks, plans: rows };
   }
   function schemaCanvas(d) {
-    var nw = d.weeks.length, W = 440 + nw * 150 + 170, n = d.plans.reduce(function (a, p) { return a + p.ex.length + 1; }, 0), H = 170 + n * 52 + 40;
+    var nw = d.weeks.length, W = 440 + nw * 190, n = d.plans.reduce(function (a, p) { return a + p.ex.length + 1; }, 0), H = 210 + n * 52 + 40;
     var c = document.createElement("canvas"); c.width = W; c.height = H;
     var g = c.getContext("2d");
     function txt(t, x, y, font, color, align, max) {
@@ -1030,25 +1030,26 @@ function figPanel(key) { var e = ILL[key]; return '<div class="fpn"><div class="
     }
     g.fillStyle = "#fff"; g.fillRect(0, 0, W, H);
     txt("Pesi utilizzati e miglioramenti (kg)", 24, 52, "bold 32px", "#17181a");
-    var col = function (i) { return 440 + i * 150 + 75; };
+    var col = function (i) { return 440 + i * 190 + 95; };
     d.weeks.forEach(function (m, i) {
       var end = parseIso(m); end.setDate(end.getDate() + 6);
       txt("Settimana " + (i + 1), col(i), 110, "bold 22px", "#17181a", "center");
       txt(dshort(m) + " - " + dshort(iso(end)), col(i), 138, "18px", "#62666d", "center");
     });
-    txt("Differenza", col(nw) + 10, 110, "bold 22px", "#17181a", "center");
-    var y = 160;
+    txt("Tra parentesi: differenza rispetto alla settimana prima.", 24, 180, "18px", "#62666d");
+    var y = 200;
     function line() { g.fillStyle = "#deded8"; g.fillRect(0, y + 51, W, 1); }
     d.plans.forEach(function (p) {
       g.fillStyle = "#9ff5f5"; g.fillRect(0, y, W, 52); txt(p.title, 24, y + 34, "bold 24px", "#17181a"); y += 52;
       p.ex.forEach(function (e) {
         txt(e.name, 24, y + 33, "22px", "#17181a", "left", 400);
-        e.kg.forEach(function (k, i) { txt(k ? r1(k) : "-", col(i), y + 33, "22px", "#17181a", "center"); });
-        var have = e.kg.filter(function (k) { return k > 0; });
-        if (have.length > 1) {
-          var df = Math.round((have[have.length - 1] - have[0]) * 100) / 100;
-          txt(df > 0 ? "+" + r1(df) : df < 0 ? r1(df) : "uguale", col(nw) + 10, y + 33, "bold 22px", df > 0 ? "#1f8a4c" : df < 0 ? "#b45309" : "#62666d", "center");
-        } else txt("-", col(nw) + 10, y + 33, "22px", "#62666d", "center");
+        e.kg.forEach(function (k, i) {
+          var prev = i ? e.kg[i - 1] : 0;
+          if (!k || !prev) return txt(k ? r1(k) : "-", col(i), y + 33, "22px", "#17181a", "center");
+          var df = Math.round((k - prev) * 100) / 100;
+          txt(r1(k), col(i) - 6, y + 33, "22px", "#17181a", "right");
+          txt("(" + (df > 0 ? "+" + r1(df) : df < 0 ? r1(df) : "=") + ")", col(i) + 6, y + 33, "bold 22px", df > 0 ? "#1f8a4c" : df < 0 ? "#b45309" : "#62666d");
+        });
         line(); y += 52;
       });
     });
