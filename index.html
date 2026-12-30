@@ -174,6 +174,12 @@ textarea.field { resize: vertical; }
 .bc.last .bb { opacity: 1; }
 .pm { font-size: .88rem; color: var(--tc); font-weight: 600; }
 .fig { width: 100%; height: auto; display: block; }
+.card.tbl { gap: 10px; padding: 12px; }
+.tbl .seg { display: flex; gap: 6px; } .tbl .seg .pill { flex: 1; padding-inline: 4px; }
+.tbl .tr { display: grid; gap: 4px; align-items: center; min-height: 40px; border-bottom: 1px solid var(--line); font-variant-numeric: tabular-nums; }
+.tbl .tr span { text-align: center; } .tbl .tr span:first-child { text-align: left; }
+.tbl .tr .nm { font-weight: 600; font-size: .86rem; line-height: 1.2; }
+.tbl .th { min-height: 30px; font-size: .7rem; color: var(--muted); }
 .fs { fill: none; stroke-linecap: round; stroke-linejoin: round; }
 .fs.b { stroke: var(--ink); stroke-width: 9; } .fs.l { stroke: var(--ink); stroke-width: 6; } .fs.far { stroke: var(--muted); stroke-width: 6; } .fs.hl { stroke: var(--accent); }
 .fh { fill: var(--surface); stroke: var(--ink); stroke-width: 3; }
@@ -1066,28 +1072,27 @@ function figPanel(key) { var e = ILL[key]; return '<div class="fpn"><div class="
       else save();
     }, "image/png");
   }
-  function viewProgressi() {
-    var list = finished(), h = viewCal();
-    if (list.length) h = '<section class="card"><button class="btn acc" data-k="schema">Invia lo schema dei pesi</button></section>' + h;
-    if (!list.length) return h + '<section class="card"><h2>Progressi</h2><p class="muted" style="margin:0">Qui vedrai come migliori. Segna il carico di un esercizio e compare tutto qui.</p></section>';
-    h += '<section class="card"><div class="muted">Come leggere: ogni barra è un allenamento, più è alta più peso hai usato. <b class="gtx">Verde</b> = più di prima, <b class="wtx">giallo</b> = meno, grigio = uguale.</div></section>';
-    var shown = {};
-    function exCard(n) {
-      var hs = history(n), k = plain(n); shown[k] = 1;
-      if (!hs.length) return '<div class="px"><div class="pxh"><b>' + esc(n) + '</b><span class="muted">Nessun carico segnato</span></div></div>';
-      var first = hs[0], last = hs[hs.length - 1], d = last.kg - first.kg, t = hs.length >= 2 ? trend(d) : "new", rec = hs.slice(-6), mx = Math.max.apply(null, rec.map(function (x) { return x.kg; })) || 1;
-      var bars = rec.map(function (x, i) {
-        var pv = i > 0 ? rec[i - 1] : (hs.length > rec.length ? hs[hs.length - rec.length - 1] : null), c = pv ? trend(x.kg - pv.kg) : "same", isl = i === rec.length - 1;
-        return '<div class="bc' + (isl ? " last" : "") + '"><span class="bv">' + r1(x.kg) + '</span><div class="bb ' + c + '" style="height:' + Math.round(14 + 66 * x.kg / mx) + 'px"></div><span class="bl">' + dshort(x.date) + '</span></div>';
-      }).join("");
-      var msg = hs.length < 2 ? "Primo carico segnato. Alla prossima vedrai se migliori." : t === "up" ? "Stai migliorando: da " + r1(first.kg) + " a " + r1(last.kg) + " kg (+" + r1(d) + ")" : t === "down" ? "Peso più basso di quando hai iniziato: da " + r1(first.kg) + " a " + r1(last.kg) + " kg" : "Peso stabile a " + r1(last.kg) + " kg";
-      return '<div class="px ' + t + '"><div class="pxh"><b>' + esc(n) + '</b><span class="bd">' + (t === "new" ? "Nuovo" : trendLbl(d)) + '</span></div><div class="bars">' + bars + '</div><div class="pm">' + msg + '</div></div>';
-    }
-    data.plans.forEach(function (pl) {
-      h += '<section class="card"><h2>' + esc(pl.name) + '</h2><div class="pxl">' + pl.ex.map(function (e) { return plain(e.name) in shown ? "" : exCard(e.name); }).join("") + '</div></section>';
+  /* Una tabella per scheda: tutti gli esercizi in una schermata. */
+  function viewTabella(list) {
+    var d = schemaData();
+    if (!d.weeks.length || !d.plans.length) return "";
+    var last = list.filter(function (w) { return data.plans.some(function (p) { return p.id === w.planId; }); })[0];
+    var sel = data.plans.map(function (p) { return p.id; }).indexOf(S.pp || (last && last.planId));
+    if (sel < 0) sel = 0;
+    var cols = "grid-template-columns:minmax(0,1fr) repeat(" + d.weeks.length + ",40px) 46px";
+    var row = function (cls, cells) { return '<div class="tr ' + cls + '" style="' + cols + '">' + cells + '</div>'; };
+    var h = '<section class="card tbl"><div class="seg">' + data.plans.map(function (p, i) { return '<button class="pill" data-k="pp-' + esc(p.id) + '" aria-pressed="' + (i === sel) + '">' + esc(p.name) + '</button>'; }).join("") + '</div><div>';
+    h += row("th", '<span>kg · settimana del</span>' + d.weeks.map(function (m) { return '<span>' + dshort(m) + '</span>'; }).join("") + '<span>+/−</span>');
+    d.plans[sel].ex.forEach(function (e) {
+      var have = e.kg.filter(function (k) { return k > 0; }), df = have.length > 1 ? Math.round((have[have.length - 1] - have[have.length - 2]) * 100) / 100 : null;
+      h += row("", '<span class="nm">' + esc(e.name) + '</span>' + e.kg.map(function (k) { return '<span>' + (k ? r1(k) : "–") + '</span>'; }).join("") +
+        '<span class="' + (df > 0 ? "gtx" : df < 0 ? "wtx" : "muted") + '"><b>' + (df === null ? "–" : df > 0 ? "↑" + r1(df) : df < 0 ? "↓" + r1(-df) : "=") + '</b></span>');
     });
-    var others = allNames().filter(function (n) { return !(plain(n) in shown); });
-    if (others.length) h += '<section class="card"><h2>Altri esercizi</h2><div class="pxl">' + others.map(exCard).join("") + '</div></section>';
+    return h + '</div><button class="btn acc" data-k="schema">Invia lo schema</button></section>';
+  }
+  function viewProgressi() {
+    var list = finished(), h = viewTabella(list) + viewCal();
+    if (!list.length) return h + '<section class="card"><h2>Progressi</h2><p class="muted" style="margin:0">Qui vedrai come migliori. Segna il carico di un esercizio e compare tutto qui.</p></section>';
     h += '<section class="card"><h2>Storico</h2>';
     list.slice(0, 60).forEach(function (w) {
       var open = S.hist === w.id;
@@ -1135,6 +1140,7 @@ function figPanel(key) { var e = ILL[key]; return '<div class="fpn"><div class="
     if (k.indexOf("tab-") === 0) { S.tab = k.slice(4); S.cdel = ""; S.edit = null; return render(); }
     if (k === "delno") { S.cdel = ""; return render(); }
     if (k === "schema") return sendSchema();
+    if (k.indexOf("pp-") === 0) { S.pp = k.slice(3); return render(); }
     if (k === "sumx") { S.summary = null; return render(); }
     if (k === "free") return startWorkout(null);
     if (k === "nf-new") { S.nf = { id: "", title: "", date: "", rep: "", note: "" }; return render(); }
