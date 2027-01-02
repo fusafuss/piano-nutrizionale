@@ -119,6 +119,10 @@ h2 { font-size: 1.5rem; text-transform: uppercase; line-height: 1.1; }
 .chk[aria-pressed="true"] { background: var(--good); border-color: var(--good); color: #fff; }
 .chk[aria-pressed="true"] svg { opacity: 1; }
 .hint { font-size: 0.8rem; color: var(--muted); }
+.wed { padding: 0 0 12px; display: flex; flex-direction: column; gap: 10px; }
+.wex { background: var(--surface2); border: 1px solid var(--line); border-radius: 16px; padding: 10px 12px; display: flex; flex-direction: column; gap: 8px; }
+.wset { display: grid; grid-template-columns: 58px 1fr auto 1fr auto; gap: 6px; align-items: center; }
+.wset .field { text-align: center; font-weight: 600; min-width: 0; }
 .stk { position: sticky; top: 8px; z-index: 14; display: flex; flex-direction: column; gap: 8px; }
 .stk .tabs { position: static; }
 .tt { position: relative; overflow: hidden; display: flex; align-items: center; gap: 8px; padding: 8px 10px 8px 14px; min-height: 56px; border-radius: 20px; border: 1px solid var(--line); background: color-mix(in srgb, var(--surface) 90%, transparent); -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px); box-shadow: var(--shadow); }
@@ -1098,9 +1102,12 @@ function figPanel(key) { var e = ILL[key]; return '<div class="fpn"><div class="
       var open = S.hist === w.id;
       h += '<div class="item" style="flex-wrap:wrap"><button style="flex:1;min-width:0;background:none;border:0;text-align:left;padding:0" data-k="hist-' + esc(w.id) + '"><span class="t"><b>' + esc(w.name) + '</b><span class="muted">' + dlong(w.date) + ' · ' + hms((w.end - w.start) / 1000) + ' · ' + fmt(wVol(w)) + ' kg</span></span></button><span class="tag">' + wSets(w) + ' serie</span></div>';
       if (open) {
-        h += '<div style="padding:0 0 10px;display:flex;flex-direction:column;gap:8px">' + w.ex.map(function (e) {
-          return '<div><b>' + esc(e.name) + '</b><div class="muted">' + e.sets.filter(function (s) { return s.done; }).map(function (s) { return r1(s.kg) + " kg × " + s.reps; }).join(" · ") + '</div></div>';
-        }).join("") + (S.cdel === "w-" + w.id ? '<div class="muted">Eliminare questo allenamento?</div><div class="btns"><button class="btn sm" data-k="delno">No</button><button class="btn sm danger" data-k="wyes-' + esc(w.id) + '">Sì, elimina</button></div>' : '<div class="btns"><button class="btn sm danger" data-k="wdel-' + esc(w.id) + '">Elimina</button></div>') + '</div>';
+        h += '<div class="wed"><div class="muted sm">Hai sbagliato a registrare? Correggi qui: si salva da solo.</div><label class="lb" for="hd-' + esc(w.id) + '">Data dell\'allenamento</label><input class="field" id="hd-' + esc(w.id) + '" type="date" data-f="hdate" data-w="' + esc(w.id) + '" value="' + esc(w.date) + '">' + w.ex.map(function (e, ei) {
+          return '<div class="wex"><div class="row"><b>' + esc(e.name) + '</b><button class="btn sm" data-k="wexd-' + esc(w.id) + '-' + ei + '">Togli</button></div>' + e.sets.map(function (s, si) {
+            if (!s.done) return "";
+            return '<div class="wset"><span class="muted">Serie ' + (si + 1) + '</span><input class="field" inputmode="decimal" aria-label="Chili" data-f="hkg" data-w="' + esc(w.id) + '" data-e="' + ei + '" data-s="' + si + '" value="' + esc(String(s.kg).replace(".", ",")) + '"><span class="muted">kg ×</span><input class="field" inputmode="numeric" aria-label="Ripetizioni" data-f="hreps" data-w="' + esc(w.id) + '" data-e="' + ei + '" data-s="' + si + '" value="' + esc(s.reps) + '"><span class="muted">rip.</span></div>';
+          }).join("") + '</div>';
+        }).join("") + (S.cdel === "w-" + w.id ? '<div class="muted">Eliminare questo allenamento?</div><div class="btns"><button class="btn sm" data-k="delno">No</button><button class="btn sm danger" data-k="wyes-' + esc(w.id) + '">Sì, elimina</button></div>' : '<div class="btns"><button class="btn sm danger" data-k="wdel-' + esc(w.id) + '">Elimina allenamento</button></div>') + '</div>';
       }
     });
     return h + '</section>';
@@ -1211,12 +1218,24 @@ function figPanel(key) { var e = ILL[key]; return '<div class="fpn"><div class="
     /* progressi */
     if (k.indexOf("hist-") === 0) { var id = k.slice(5); S.hist = S.hist === id ? "" : id; S.cdel = ""; return render(); }
     if (k.indexOf("wdel-") === 0) { S.cdel = "w-" + k.slice(5); return render(); }
+    if (k.indexOf("wexd-") === 0) {
+      var xp = k.slice(5).split("-"), xw = data.workouts[xp[0]];
+      if (xw && xw.ex[xp[1]]) { xw.ex.splice(Number(xp[1]), 1); if (!xw.ex.length) { delete data.workouts[xw.id]; S.hist = ""; } touch(wkey(xw)); setStatus("Esercizio tolto"); }
+      return render();
+    }
     if (k.indexOf("wyes-") === 0) { var wid = k.slice(5); delete data.workouts[wid]; S.cdel = ""; S.hist = ""; touch("w-" + wid); return render(); }
   });
   document.addEventListener("input", function (ev) {
     var t = ev.target, f = t.getAttribute && t.getAttribute("data-f");
     if (t.id === "addname" || t.id === "paddname") { S.addName = t.value; return; }
     if (f && f.indexOf("nf-") === 0) { if (S.nf) S.nf[f.slice(3)] = t.value; return; }
+    if (f === "hkg" || f === "hreps" || f === "hdate") {
+      var hw = data.workouts[t.getAttribute("data-w")]; if (!hw) return;
+      if (f === "hdate") { if (/^\d{4}-\d{2}-\d{2}$/.test(t.value)) { hw.date = t.value; touch(wkey(hw)); } return; }
+      var hs = hw.ex[t.getAttribute("data-e")] && hw.ex[t.getAttribute("data-e")].sets[t.getAttribute("data-s")]; if (!hs) return;
+      hs[f === "hkg" ? "kg" : "reps"] = t.value.trim() === "" ? "" : (f === "hkg" ? num(t.value) : Math.floor(num(t.value)));
+      touch(wkey(hw)); return;
+    }
     if (!f || f === "load") return;
     if (f === "kg" || f === "reps") {
       var w = data.active; if (!w) return;
@@ -1236,6 +1255,7 @@ function figPanel(key) { var e = ILL[key]; return '<div class="fpn"><div class="
   });
   document.addEventListener("change", function (ev) {
     if (ev.target.id === "exsel") { S.ex = ev.target.value; render(); }
+    else if (ev.target.getAttribute && /^h(kg|reps|date)$/.test(ev.target.getAttribute("data-f") || "")) { setStatus("Correzione salvata"); render(); }
     else if (ev.target.getAttribute && (ev.target.getAttribute("data-f") || "").indexOf("nf-") === 0) { if (S.nf) S.nf[ev.target.getAttribute("data-f").slice(3)] = ev.target.value; }
     else if (ev.target.getAttribute && ev.target.getAttribute("data-f") === "vid") { var vf = ev.target.files && ev.target.files[0]; if (vf) { S.cdel = ""; vSave(plain(ev.target.getAttribute("data-n")), ev.target.getAttribute("data-n"), vf); } }
     else if (ev.target.getAttribute && ev.target.getAttribute("data-f") === "load") logLoad(ev.target.getAttribute("data-p"), Number(ev.target.getAttribute("data-i")), ev.target.value);
