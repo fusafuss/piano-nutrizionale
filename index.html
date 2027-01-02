@@ -119,6 +119,10 @@ h2 { font-size: 1.5rem; text-transform: uppercase; line-height: 1.1; }
 .chk[aria-pressed="true"] { background: var(--good); border-color: var(--good); color: #fff; }
 .chk[aria-pressed="true"] svg { opacity: 1; }
 .hint { font-size: 0.8rem; color: var(--muted); }
+.tbl .tr .cell { all: unset; box-sizing: border-box; min-width: 36px; min-height: 36px; padding: 0 2px; display: inline-flex; align-items: center; justify-content: center; border-radius: 10px; background: var(--surface2); border: 1px dashed var(--line); font-weight: 700; cursor: pointer; font-variant-numeric: tabular-nums; -webkit-tap-highlight-color: transparent; }
+.tbl .tr .cell.on { border-color: var(--accent); border-style: solid; color: var(--accent); }
+.tce { margin-top: 12px; padding: 12px; border-radius: 16px; background: var(--surface2); border: 1px solid var(--accent); display: flex; flex-direction: column; gap: 8px; }
+.tce .field { width: 120px; text-align: center; font-weight: 700; font-size: 1.2rem; }
 .wed { padding: 0 0 12px; display: flex; flex-direction: column; gap: 10px; }
 .wex { background: var(--surface2); border: 1px solid var(--line); border-radius: 16px; padding: 10px 12px; display: flex; flex-direction: column; gap: 8px; }
 .wset { display: grid; grid-template-columns: 58px 1fr auto 1fr auto; gap: 6px; align-items: center; }
@@ -1077,6 +1081,25 @@ function figPanel(key) { var e = ILL[key]; return '<div class="fpn"><div class="
     }, "image/png");
   }
   /* Una tabella per scheda: tutti gli esercizi in una schermata. */
+  function ex_i(d, sel, e) { return d.plans[sel].ex.indexOf(e); }
+  function tcApply(newKg) {
+    var c = S.tc; if (!c) return;
+    var wk = function (w) { return iso(mondayOf(parseIso(w.date))); };
+    var wmax = 0;
+    finished().forEach(function (w) { if (wk(w) === c.week) w.ex.forEach(function (e) { if (plain(e.name) === plain(c.name)) wmax = Math.max(wmax, topKg(e.sets)); }); });
+    finished().forEach(function (w) {
+      if (wk(w) !== c.week) return;
+      var changed = false;
+      w.ex = w.ex.filter(function (e) {
+        if (plain(e.name) !== plain(c.name)) return true;
+        var mx = topKg(e.sets); if (!(mx > 0) || mx !== wmax) return true;
+        if (!(newKg > 0)) { changed = true; return false; }
+        e.sets.forEach(function (s) { if (s.done && num(s.kg) === mx) s.kg = newKg; }); changed = true; return true;
+      });
+      if (changed) { if (!w.ex.length) delete data.workouts[w.id]; touch(wkey(w)); }
+    });
+    S.tc = null; setStatus(newKg > 0 ? "Peso corretto" : "Peso tolto"); render();
+  }
   function viewTabella(list) {
     var d = schemaData();
     if (!d.weeks.length || !d.plans.length) return "";
@@ -1089,10 +1112,14 @@ function figPanel(key) { var e = ILL[key]; return '<div class="fpn"><div class="
     h += row("th", '<span>kg · settimana del</span>' + d.weeks.map(function (m) { return '<span>' + dshort(m) + '</span>'; }).join("") + '<span>+/−</span>');
     d.plans[sel].ex.forEach(function (e) {
       var have = e.kg.filter(function (k) { return k > 0; }), df = have.length > 1 ? Math.round((have[have.length - 1] - have[have.length - 2]) * 100) / 100 : null;
-      h += row("", '<span class="nm">' + esc(e.name) + '</span>' + e.kg.map(function (k) { return '<span>' + (k ? r1(k) : "–") + '</span>'; }).join("") +
+      h += row("", '<span class="nm">' + esc(e.name) + '</span>' + e.kg.map(function (k, wi) { return k ? '<span><button class="cell' + (S.tc && S.tc.name === e.name && S.tc.week === d.weeks[wi] ? " on" : "") + '" data-k="tc-' + sel + '-' + ex_i(d, sel, e) + '-' + wi + '" aria-label="Modifica ' + esc(e.name) + ' ' + r1(k) + ' kg">' + r1(k) + '</button></span>' : '<span>–</span>'; }).join("") +
         '<span class="' + (df > 0 ? "gtx" : df < 0 ? "wtx" : "muted") + '"><b>' + (df === null ? "–" : df > 0 ? "↑" + r1(df) : df < 0 ? "↓" + r1(-df) : "=") + '</b></span>');
     });
-    return h + '</div><button class="btn acc" data-k="schema">Invia lo schema</button></section>';
+    h += '</div>';
+    if (S.tc) {
+      h += '<div class="tce"><b>' + esc(S.tc.name) + '</b><span class="muted sm">Peso usato nella settimana del ' + dshort(S.tc.week) + '. Cambialo qui se hai sbagliato.</span><div class="ldr"><input class="field" id="tcv" inputmode="decimal" data-f="tcv" value="' + esc(String(S.tc.kg).replace(".", ",")) + '" aria-label="Chili"><span class="muted">kg</span></div><div class="tmb"><button class="btn" data-k="tc-x">Annulla</button><button class="btn acc" data-k="tc-save">Salva</button></div><button class="btn" data-k="tc-del" style="color:#ff6b6b">Togli questo peso</button></div>';
+    }
+    return h + '<button class="btn acc" data-k="schema">Invia lo schema</button></section>';
   }
   function viewProgressi() {
     var list = finished(), h = viewTabella(list) + viewCal();
@@ -1147,6 +1174,14 @@ function figPanel(key) { var e = ILL[key]; return '<div class="fpn"><div class="
     if (k.indexOf("tab-") === 0) { S.tab = k.slice(4); S.cdel = ""; S.edit = null; return render(); }
     if (k === "delno") { S.cdel = ""; return render(); }
     if (k === "schema") return sendSchema();
+    if (k === "tc-x") { S.tc = null; return render(); }
+    if (k === "tc-save") { if (!S.tc) return; var tv = String(S.tc.kg).trim(); if (!(num(tv) > 0)) return setStatus("Scrivi il peso, oppure tocca Togli"); return tcApply(num(tv)); }
+    if (k === "tc-del") return tcApply(0);
+    if (/^tc-\d+-\d+-\d+$/.test(k)) {
+      var tp = k.split("-"), td = schemaData(), tex = td.plans[Number(tp[1])] && td.plans[Number(tp[1])].ex[Number(tp[2])];
+      if (tex) { S.tc = S.tc && S.tc.name === tex.name && S.tc.week === td.weeks[Number(tp[3])] ? null : { name: tex.name, week: td.weeks[Number(tp[3])], kg: tex.kg[Number(tp[3])] }; }
+      return render();
+    }
     if (k.indexOf("pp-") === 0) { S.pp = k.slice(3); return render(); }
     if (k === "sumx") { S.summary = null; return render(); }
     if (k === "free") return startWorkout(null);
@@ -1236,6 +1271,7 @@ function figPanel(key) { var e = ILL[key]; return '<div class="fpn"><div class="
       hs[f === "hkg" ? "kg" : "reps"] = t.value.trim() === "" ? "" : (f === "hkg" ? num(t.value) : Math.floor(num(t.value)));
       touch(wkey(hw)); return;
     }
+    if (f === "tcv") { if (S.tc) S.tc.kg = t.value; return; }
     if (!f || f === "load") return;
     if (f === "kg" || f === "reps") {
       var w = data.active; if (!w) return;
